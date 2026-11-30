@@ -5,16 +5,18 @@
  *                         busted: true/false/null(トビの設定がない・計算済み入力は null), yaki: 同じく,
  *                         uki: 持ち点が返し点(基準)以上か。計算済み入力は null}
  *          古い順に並んでいること
- * chips:   対局の終わりにまとめて記録 {date, players, length, count}
+ * chips:   対局の終わりにまとめて記録 {date, players, length, count, games:その回で本人が打った半荘数}
  * filter:  {players:3|4, length:'han'|'ton'(4人打ちだけ使う), period:'month'|'all', month:'YYYY-MM'}
  */
 function matches(x,f){
   return x.players===f.players && (f.players!==4 || x.length===f.length) && (f.period!=='month' || x.date.slice(0,7)===f.month);
 }
 const round2=v=>Math.round(v*100)/100||0;
+// チップは対局の終わりにまとめて記録する。1半荘あたりの平均 = 増減の合計 ÷ その回で打った半荘数の合計
+// (チップなしで終了した回は、記録がないので数えない)
 function chipSummary(list){
-  const total=list.reduce((a,c)=>a+c.count,0);
-  return {chips:total, chipTimes:list.length, chipAvg:list.length?Math.round(total/list.length*10)/10||0:null};
+  const total=list.reduce((a,c)=>a+c.count,0), games=list.reduce((a,c)=>a+c.games,0);
+  return {chips:total, chipGames:games, chipAvg:games?Math.round(total/games*100)/100||0:null};
 }
 function summarize(records, chips, f){
   const list=records.filter(r=>matches(r,f)), n=list.length;
@@ -28,7 +30,6 @@ function summarize(records, chips, f){
     total:round2(sum), best:n?Math.max(...list.map(r=>r.score)):null, worst:n?Math.min(...list.map(r=>r.score)):null,
     rentai:n?list.filter(r=>r.rank<=2).length/n:null,
     tobi:rate('busted'), yaki:rate('yaki'), uki:rate('uki'),
-    // チップは対局の終わりにまとめて記録するので、平均は「記録した回」あたり(チップなしで終了した回は数えない)
     ...chipSummary(chips.filter(c=>matches(c,f))),
     recent:list.slice(-50)
   };
