@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>麻雀NINE 個人成績(サンプル)</title>
+<style>
+:root{--bg:#f7f4ec;--card:#fff;--panel:#efe8d8;--line:#d6ccb4;--grid:#e6dfcd;--ctl:#8a7c5e;--ink:#141311;--sub:#4f4636;--gold:#c9a15c;--mark:#8a6728;--head:#141311;--num:"Noto Serif JP","Yu Mincho","Hiragino Mincho ProN",serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;display:flex;flex-direction:column;touch-action:manipulation}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--head);color:var(--gold);padding:4px 16px;min-height:46px}
+header b{font-size:20px}header span{font-size:15px}header small{justify-self:end;color:#f7f4ec;font-size:13px}
+.filters{display:flex;gap:22px;align-items:center;padding:8px 14px 0;flex-wrap:wrap}
+.seg{display:flex;gap:6px}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--ctl);border-radius:6px;font-size:17px;min-height:44px;padding:0 16px 2px;cursor:pointer}
+button.on{background:var(--gold);border-color:var(--gold);font-weight:700}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;padding:8px 14px 10px;overflow:auto}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+h2{font-size:15px;margin:0 0 4px;color:var(--sub)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile span{display:block;font-size:15px;color:var(--sub)}
+.tile b{font-family:var(--num);font-size:38px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile b small{font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px;font-weight:400;margin-left:3px}
+.chart{flex:1;min-height:200px;display:flex;flex-direction:column}
+#plot{flex:1;min-height:0;position:relative;touch-action:none}
+#plot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:#f7f4ec;font-size:14px;line-height:1.45;padding:6px 10px;border-radius:6px;white-space:nowrap;display:none}
+.readout{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--sub);margin:4px 0 0}
+.readout span{flex:1}
+.readout button{font-size:15px;padding:0 12px 2px}
+.readout button:disabled{color:#8d8676;background:#ebe9e4;border-color:var(--line)}
+.note{font-size:14px;color:var(--sub);margin:4px 0 0}
+.col .box:last-child:not(.chart){flex:1}
+.bar{display:grid;grid-template-columns:34px minmax(0,1fr) 126px;gap:8px;align-items:center;font-size:16px;height:25px}
+.bar i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0}
+.bar .track{border-left:2px solid var(--ctl)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar .v small{font-size:15px;color:var(--sub);margin-left:5px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td{border-bottom:1px solid var(--grid);padding:3px 0;font-variant-numeric:tabular-nums}
+td:last-child{text-align:right;font-weight:700;white-space:nowrap}
+td small{font-weight:400;font-size:15px;color:var(--sub);margin-left:6px}
+tr:last-child td{border-bottom:0}
+.empty{grid-column:1 / -1;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--sub)}
+@media (min-width:1200px) and (min-height:700px){ header,.filters,main{zoom:1.25} }
+@media (max-width:760px){ main{grid-template-columns:minmax(0,1fr)} .chart{height:240px;flex:none} }
+</style>
+</head>
+<body>
+<header><b>個人成績</b><span>麻雀NINE</span><small>サンプルデータです</small></header>
+<div class="filters" id="filters"></div>
+<main id="main"></main>
+<script src="stats.js"></script>
+<script>
+// ===== サンプルのデータ(毎回同じ並びになる作り方) =====
+const pad=n=>String(n).padStart(2,'0'), ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+function sample(){
+  let seed=9; const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+  const records=[], chips=[], today=new Date();
+  const add=(players,length,count,span)=>{
+    for(let k=0;k<count;k++){
+      const d=new Date(today); d.setDate(d.getDate()-Math.floor((count-1-k)*span/count));
+      const rank=1+Math.floor(rnd()*players), base=players===4?[52,8,-20,-40]:[46,-2,-32];
+      const score=base[rank-1]+Math.floor(rnd()*13)-6;
+      records.push({date:ymd(d),players,length,rank,score,busted:rank===players&&rnd()<0.35,uki:rank===1||(rank===2&&rnd()<0.4),yaki:players===3?rnd()<0.12:null});
+      if(k%5===4) chips.push({date:ymd(d),players,length,count:Math.floor(rnd()*11)-4});
+    }
+  };
+  add(4,'han',86,110); add(4,'ton',23,60); add(3,null,64,90);
+  return {records,chips};
+}
+const DATA=sample(), q=new URLSearchParams(location.search);
+const filter={players:+q.get('players')||4, length:q.get('length')||'han', period:q.get('period')||'all', month:ymd(new Date()).slice(0,7)};
+
+const $=id=>document.getElementById(id);
+const fmt=x=>x==null?'−':(x>0?'+':x<0?'−':'±')+Math.abs(x);
+const pct=x=>x==null?'−':(x*100).toFixed(1)+'%';
+const md=s=>(s.slice(0,4)===filter.month.slice(0,4)?'':s.slice(0,4)+'/')+ +s.slice(5,7)+'/'+ +s.slice(8);
+const ago=i=>i===S.recent.length-1?'直近':(S.recent.length-1-i)+'戦前';
+const seg=(key,list)=>'<div class="seg">'+list.map(([v,l])=>'<button data-k="'+key+'" data-v="'+v+'"'+(String(filter[key])===String(v)?' class="on" aria-pressed="true"':'')+'>'+l+'</button>').join('')+'</div>';
+let S=null, picked=null;
+
+function render(){
+  $('filters').innerHTML=seg('players',[[3,'3人打ち'],[4,'4人打ち']])
+    +(filter.players===4?seg('length',[['han','半荘戦'],['ton','東風戦']]):'')
+    +'<div style="margin-left:auto">'+seg('period',[['month','今月('+ +filter.month.slice(5)+'月)'],['all','全期間']])+'</div>';
+  S=summarize(DATA.records,DATA.chips,filter); picked=null;
+  if(!S.n){ $('main').innerHTML='<section class="box empty">この条件の記録は、まだありません</section>'; return; }
+  const tile=(l,v,u)=>'<div class="box tile"><span>'+l+'</span><b>'+v+(u?'<small>'+u+'</small>':'')+'</b></div>';
+  const bars=S.counts.map((c,i)=>'<div class="bar"><span>'+(i+1)+'位</span><div class="track">'+(c?'<i style="width:'+(S.ratios[i]*100)+'%"></i>':'')+'</div><span class="v">'+pct(S.ratios[i])+'<small>'+c+'回</small></span></div>').join('');
+  const line=(l,v,note)=>'<tr><td>'+l+'</td><td>'+v+(note?'<small>'+note+'</small>':'')+'</td></tr>';
+  const rateLine=(l,r)=>line(l,pct(r.rate),r.of?r.hit+'/'+r.of+'戦':'記録なし');
+  $('main').innerHTML=
+    '<div class="col"><div class="tiles">'+tile('対戦数',S.n,'戦')+tile('平均順位',S.avgRank.toFixed(2))+tile('合計スコア',fmt(S.total))+'</div>'
+    +'<section class="box chart"><h2>順位の流れ(直近'+S.recent.length+'戦・右が新しい)</h2><div id="plot"></div><div class="readout"><span>'+(S.recent.length<2?'2戦以上で流れが分かります':'グラフか下のボタンで対局を選べます')+'</span><button data-step="-1">‹ 前の対局</button><button data-step="1">次の対局 ›</button></div></section></div>'
+    +'<div class="col"><section class="box"><h2>順位の割合</h2>'+bars+'</section><section class="box"><h2>詳しい数字</h2><table>'
+    +(filter.players===3?rateLine('浮き率(返し点以上)',S.uki):line('連対率(2位以内)',pct(S.rentai)))+rateLine('飛び率',S.tobi)+rateLine('焼き鳥率',S.yaki)
+    +line('最高スコア',fmt(S.best))+line('最低スコア',fmt(S.worst))+line('チップの合計',fmt(S.chips)+'枚')+'</table><p class="note">'+(filter.players===3?'浮き率・':'')+'飛び率・焼き鳥率は、記録がある対局だけで計算します</p></section></div>';
+  if(S.recent.length===1) picked=0;   // 1戦だけのときは、最初から内容を出す
+  drawChart();
+}
+// 順位の流れ: 上が1位。点を押すと、その対局の日付・順位・スコアを出す
+function drawChart(){
+  const box=$('plot'); if(!box) return;
+  const W=box.clientWidth, H=box.clientHeight, L=36, R=10, T=12, B=12, n=S.recent.length, ranks=filter.players;
+  const x=i=>n===1?(L+W-R)/2:L+i*(W-L-R)/(n-1), y=r=>T+(r-1)*(H-T-B)/(ranks-1);
+  let g='';
+  for(let r=1;r<=ranks;r++) g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(r)+'" y2="'+y(r)+'" stroke="#e6dfcd" stroke-width="1"/><text x="0" y="'+(y(r)+5)+'" font-size="14" fill="#4f4636">'+r+'位</text>';
+  g+='<polyline fill="none" stroke="#8a6728" stroke-width="2" stroke-linejoin="round" points="'+S.recent.map((m,i)=>x(i)+','+y(m.rank)).join(' ')+'"/>';
+  g+=S.recent.map((m,i)=>'<circle cx="'+x(i)+'" cy="'+y(m.rank)+'" r="'+(picked===i?6:4)+'" fill="'+(picked===i?'#141311':'#8a6728')+'" stroke="#fff" stroke-width="1.5"/>').join('');
+  if(picked!=null) g='<line x1="'+x(picked)+'" x2="'+x(picked)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#8a7c5e" stroke-width="1"/>'+g;
+  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="直近'+n+'戦の順位の推移">'+g+'</svg><div id="tip"></div>';
+  if(picked!=null){
+    const m=S.recent[picked], tip=$('tip');
+    tip.innerHTML=ago(picked)+'　'+md(m.date)+'　'+m.rank+'位　'+fmt(m.score); tip.style.display='block';
+    tip.style.left=Math.min(Math.max(0,x(picked)-tip.offsetWidth/2),W-tip.offsetWidth)+'px';
+    tip.style.top=(y(m.rank)>H/2 ? y(m.rank)-tip.offsetHeight-12 : y(m.rank)+12)+'px';
+  }
+}
+function pick(e){
+  const box=e.target.closest('#plot'); if(!box){ return; }
+  const rc=box.getBoundingClientRect(), n=S.recent.length, rx=(e.clientX-rc.left)/rc.width*box.clientWidth;
+  const i=n===1?0:Math.round((rx-36)/((box.clientWidth-46)/(n-1)));
+  const next=Math.min(n-1,Math.max(0,i)); if(next!==picked){ picked=next; drawChart(); }
+}
+document.addEventListener('pointerdown',pick);
+document.addEventListener('pointermove',e=>{ if(e.pointerType==='mouse'||e.pressure>0) pick(e); });
+document.addEventListener('click',e=>{
+  const s=e.target.closest('button[data-step]');
+  if(s){ const n=S.recent.length; picked=picked==null?n-1:Math.min(n-1,Math.max(0,picked+ +s.dataset.step)); drawChart(); return; }
+});
+document.addEventListener('click',e=>{ const b=e.target.closest('button[data-k]'); if(!b) return; filter[b.dataset.k]=b.dataset.k==='players'?+b.dataset.v:b.dataset.v; render(); });
+window.addEventListener('resize',drawChart);
+render();
+if(q.get('pick')!=null){ picked=+q.get('pick'); drawChart(); }
+</script>
+</body>
+</html>

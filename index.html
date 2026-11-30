@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>麻雀NINE 成績計算</title>
+<style>
+:root{--bg:#f7f4ec;--card:#fff;--panel:#efe8d8;--line:#d6ccb4;--ctl:#8a7c5e;--ink:#141311;--sub:#4f4636;--gold:#c9a15c;--goldink:#6e5220;--head:#141311;--ng:#a32f26;--num:"Noto Serif JP","Yu Mincho","Hiragino Mincho ProN",serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;display:flex;flex-direction:column;touch-action:manipulation}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--head);color:var(--gold);padding:4px 16px;min-height:46px}
+header b{font-size:20px}header span{font-size:15px}header small{justify-self:end;color:#f7f4ec;font-size:13px}
+main{flex:1;min-height:0;display:flex;gap:12px;padding:10px 14px;overflow:auto}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:auto;flex:1}
+.side{background:var(--panel);flex:0 0 320px}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--ctl);border-radius:6px;font-size:17px;min-height:44px;padding:0 12px 2px;cursor:pointer}
+button.on{background:var(--gold);border-color:var(--gold);font-weight:700}
+button:disabled{color:#8d8676;background:#ebe9e4;border-color:var(--line);cursor:default}
+button.pri{background:var(--head);border-color:var(--head);color:#f7f4ec;font-weight:700;font-size:19px;min-height:52px}
+button.pri:disabled{background:#cfc9bb;border-color:#cfc9bb;color:#6d6657}
+.lab{font-size:14px;color:var(--sub);font-weight:700}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 0;min-width:54px;padding:0 6px 2px;white-space:nowrap}
+.step{display:flex;align-items:center;gap:8px}.step button{width:60px;font-size:24px}.step b{font-family:var(--num);font-size:24px;min-width:128px;text-align:center}
+input{font:inherit;font-size:18px;min-height:44px;border:1px solid var(--ctl);border-radius:6px;padding:4px 10px;background:#fff;color:var(--ink);user-select:text;width:100%;min-width:0}
+input.num{width:90px;flex:0 0 90px}
+.guide{font-size:18px;font-weight:700;line-height:1.5;margin:0}
+.guide small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
+.msg{font-size:15px;line-height:1.5;color:var(--sub);min-height:44px;margin:0}.msg.ng{color:var(--ng);font-weight:700}
+.spacer{flex:1}
+/* 入力の行 */
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 150px 92px;align-items:center;gap:8px}
+.pl.adj{grid-template-columns:minmax(0,1fr) 138px 78px 92px}
+.pl .nm{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell{font-family:var(--num);font-size:23px;text-align:right;font-variant-numeric:tabular-nums}
+.cell.act{outline:3px solid var(--goldink);outline-offset:-1px}
+.cell.auto{border-style:dashed;color:var(--sub);font-size:16px;font-family:inherit;text-align:center}
+.res{font-family:var(--num);font-size:24px;font-weight:700;color:var(--goldink);text-align:right;font-variant-numeric:tabular-nums}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pad button{font-size:24px;min-height:50px;font-family:var(--num)}
+.pad button.fn{font-family:inherit;font-size:16px}
+/* 表 */
+table{width:100%;border-collapse:collapse;font-size:17px;table-layout:fixed}
+th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+th:first-child,td:first-child{text-align:left;width:116px}
+tr.sum td{border-top:2px solid var(--ink);font-weight:700;font-size:22px;font-family:var(--num);color:var(--goldink)}
+tr.sum td:first-child{font-family:inherit;font-size:16px;color:var(--ink)}
+.tw{flex:1;min-height:0;overflow:auto}
+.box.in{gap:5px;padding:8px 14px}
+.in button{min-height:42px}.in .pl .cell{min-height:42px}
+.ghead{display:flex;align-items:center;gap:12px}.ghead .guide{flex:1;font-size:17px}.ghead button{flex:none}
+.seg button{overflow:hidden;text-overflow:ellipsis}
+.in .seg button{min-width:0;padding:0 3px 2px;white-space:normal;word-break:break-all;line-height:1.15;font-size:15px}
+.in .who .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.in .who .seg button{min-height:38px;font-size:14px}
+.cell small{font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;font-size:13px;color:var(--sub);margin-right:8px}
+.target{font-size:15px;font-weight:700;margin:0;text-align:center}
+.pad button{min-height:46px}
+.pad button.next{grid-column:2 / -1;font-family:inherit;font-size:18px}
+/* 表: 見出しは上に固定し、中だけを動かす */
+th{position:sticky;top:0;background:var(--card);z-index:1}
+.hint{margin:0;font-size:15px;color:var(--sub)}
+.play tr.tap{cursor:pointer}
+.play tr.tap td{height:44px}
+.play tr.tap td:first-child{color:var(--goldink);font-weight:700}
+.play tr.tap:active td{background:var(--panel)}
+button.del{color:var(--ng);border-color:var(--ng);margin-bottom:18px}
+tr.sum td{background:var(--card)}
+tr.sep td{border-top:2px solid var(--ink);font-size:14px;color:var(--sub);font-weight:700;text-align:left;padding-top:8px}
+.play tr.sum td{position:sticky;bottom:0}
+.ranks{display:grid;gap:6px}
+.ranks button{font-family:var(--num);font-size:20px;line-height:1.1;padding:2px;min-height:48px}
+.ranks button small{display:block;font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;font-size:14px;color:var(--sub)}
+.ranks .none{font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;font-size:15px;color:var(--sub)}
+.ranks button.auto{border-style:dashed}
+.ranks button.act{outline:3px solid var(--goldink);outline-offset:-1px}
+.setup{gap:6px}.setup .msg{min-height:0;font-size:14px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5}
+.md{background:var(--bg);border-radius:8px;padding:14px 18px;width:min(420px,94vw);max-height:98vh;overflow:auto}
+.md .msg{min-height:0;margin:0 0 8px;text-align:center;font-size:14px}
+@media (min-width:1200px) and (min-height:700px){ header,main{zoom:1.25} }
+@media (max-width:760px){ main{flex-direction:column} .box{flex:none;overflow:visible} .side{flex:none} }
+</style>
+</head>
+<body>
+<header><b id="title">成績計算</b><span>麻雀NINE</span><small>サンプル版(保存されません)</small></header>
+<main id="main"></main>
+<script src="calc.js"></script>
+<script>
+// 3人打ちは沈みウマ(順位ウマなし)、4人打ちはオカ+順位ウマが初期値
+const DEF={3:{start:350,ret:400,method:'sink',umaKey:'0',uma:['0','0','0']},4:{start:250,ret:300,method:'oka',umaKey:'10-20',uma:['20','10','-10','-20']}};
+const UMA={3:['0','10','20','30'],4:['0','5-10','10-20','10-30']};
+let set=Object.assign({players:4,mode:'raw',tobi:'10',yaki:'0',tie:'split',round:'45',sink:'10',sinkX:'',tobiX:'',yakiX:'',length:'han'},DEF[4]);
+set.uma=set.uma.slice();
+let umaPad=null;   // 順位ウマを入力している欄 {i, fresh}
+let members=[{id:1,name:''},{id:2,name:''},{id:3,name:''},{id:4,name:''}], nextId=5;
+let games=[], screen='setup', entry=null, chip=null;
+const $=id=>document.getElementById(id);
+// 呼び方: 4人打ちの東風戦だけ「n回戦」、ほかは「n半荘目」
+const isTon=()=>set.players===4&&set.length==='ton';
+const nth=n=>n+(isTon()?'回戦':'半荘目');
+let playTop=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nameOf=id=>{ const i=members.findIndex(m=>m.id===id); return members[i].name.trim()||'参加者'+(i+1); };
+const fmt=x=>(x>0?'+':x<0?'−':'±')+Math.abs(x);
+const ten=h=>(h*100).toLocaleString('ja-JP').replace('-','−');
+
+// 順位ウマの欄: 空きが1つだけなら、その欄は自動(合計0)
+function umaState(){
+  const inp={}; set.uma.forEach((v,i)=>{ const x=parse(v); if(x!=null) inp[i]=x; });
+  const ids=set.uma.map((v,i)=>i), blank=ids.filter(i=>!(i in inp)), r=zeroSumFill(ids,inp);
+  return {values:ids.map(i=>r.values[i]), auto:blank.length===1?blank[0]:null, blank:blank.length, ok:blank.length<=1&&r.ok};
+}
+// 組み合わせ(ボタン)の数字を直し始めたら、直している欄以外を空にする
+function startOwnUma(i){ if(set.umaKey!=='free'){ set.uma=set.uma.map((v,k)=>k===i?v:''); set.umaKey='free'; } }
+// 下の順位のほうが大きい(符号の押し忘れなど)ときは知らせる。進むことはできる
+function umaWarn(){ const u=umaState(); return u.ok&&u.values.some((v,i)=>i&&v>u.values[i-1]) ? '順位が下の人のほうが大きくなっています。＋と−を確認してください' : ''; }
+const presetUma=(n,key)=>{ if(n===3) return umaList(3,+key,0); const p=key.split('-').map(Number); return umaList(4,p.length>1?p[1]:0,p.length>1?p[0]:0); };
+function config(){
+  const num=(k,x)=>k==='free'?+set[x]||0:+k, sink=set.method==='sink';
+  return {players:set.players, mode:set.mode, method:set.method, start:set.start, ret:set.ret, uma:umaState().values, sink:sink?num(set.sink,'sinkX'):0,
+    tobi:num(set.tobi,'tobiX'), yaki:num(set.yaki,'yakiX'), tie:set.tie, round:set.round};
+}
+function setupError(){
+  if(set.mode!=='raw') return '';
+  const bad=v=>v===''||!(+v>=0);
+  if(set.ret<set.start) return (set.method==='sink'?'基準の点':'返し点')+'は、持ち点以上にしてください';
+  const u=umaState();
+  if(u.blank>1) return '順位ウマを入力してください(最後の1つは自動で入ります)';
+  if(!u.ok) return '順位ウマの合計が0になっていません';
+  if(set.method==='sink'&&set.sink==='free'&&bad(set.sinkX)) return '沈みウマの点を入力してください';
+  if(set.tobi==='free'&&bad(set.tobiX)) return 'トビの数字を入力してください';
+  if(set.yaki==='free'&&bad(set.yakiX)) return '焼き鳥の数字を入力してください';
+  return '';
+}
+
+// ===== 画面 =====
+const seg=(key,list)=>'<div class="seg">'+list.map(([v,l])=>'<button data-a="set" data-k="'+key+'" data-v="'+v+'"'+(String(set[key])===String(v)?' class="on"':'')+'>'+l+'</button>').join('')+'</div>';
+const row=(l,h)=>'<div class="row"><div class="lab">'+l+'</div>'+h+'</div>';
+const stepper=k=>'<div class="step"><button data-a="pt" data-k="'+k+'" data-d="-10">−</button><b>'+ten(set[k])+'点</b><button data-a="pt" data-k="'+k+'" data-d="10">＋</button></div>';
+const free=(k,ph)=>'<input class="num" type="number" inputmode="numeric" min="0" data-f="'+k+'" placeholder="'+ph+'" value="'+esc(set[k])+'">';
+
+const withFree=(key,list,x)=>'<div style="display:flex;gap:6px">'+'<div style="flex:1;min-width:0">'+seg(key,list)+'</div>'+(set[key]==='free'?free(x,'例 15'):'')+'</div>';
+function vSetup(){
+  const n=set.players, raw=set.mode==='raw', sink=set.method==='sink';
+  const left=row('人数',seg('players',[[3,'3人打ち'],[4,'4人打ち']]))
+    +(n===4? row('対局の<br>長さ',seg('length',[['han','半荘戦'],['ton','東風戦']])) : '')
+    +row('入力のしかた',seg('mode',[['raw','持ち点を入力'],['done','計算済みを入力']]))
+    +(raw? row('精算の形',seg('method',[['oka','オカ'],['sink','沈みウマ']]))
+      +row('持ち点',stepper('start'))+row(sink?'沈みの基準':'返し点',stepper('ret'))
+      +(sink? row('沈みウマ',withFree('sink',[['10','10'],['20','20'],['free','指定']],'sinkX'))
+          +'<p class="msg">'+ten(set.ret)+'点未満の人が払い、1位が受け取ります(ちょうどは浮き)。<br>全員が未満のときは、沈みウマはありません。<br>点もこの基準から計算します(持ち点との差は1位に入ります)。</p>'
+        : '<p class="msg">オカ '+Math.max(0,(set.ret-set.start)*n/10)+'(返し点と持ち点の差×人数)</p>')
+      +row('500点の<br>丸め方',seg('round',[['45','四捨五入'],['56','五捨六入']]))
+    : '<p class="msg">ウマ・オカ・トビなどを計算した結果を入力します。設定は人数だけです。</p>');
+  const uma=UMA[n].map(k=>[k,k==='0'?'なし':k]).concat([['free','指定']]);
+  const u=umaState();
+  const ranks='<div class="ranks" style="grid-template-columns:repeat('+n+',minmax(0,1fr))">'+set.uma.map((v,i)=>'<button data-a="uma" data-v="'+i+'"'+(umaPad&&umaPad.i===i?' class="act"':u.auto===i?' class="auto"':'')+'><small>'+(i+1)+'位'+(u.auto===i?' 自動':'')+'</small>'
+      +(u.auto===i?fmt(u.values[i]):parse(v)==null?'<span class="none">未入力</span>':fmt(parse(v)))+'</button>').join('')+'</div>';
+  const right=raw? row('順位ウマ',seg('umaKey',uma))+row('順位ごと',ranks)
+    +row('トビ',withFree('tobi',[['0','なし'],['10','10'],['20','20'],['free','指定']],'tobiX'))
+    +row('焼き鳥',withFree('yaki',[['0','なし'],['10','10'],['free','指定']],'yakiX'))
+    +row('同点',seg('tie',[['split','分け'],['oya','起家に近い順']]))
+    +'<p class="msg">ウマ・トビ・焼き鳥の数字はスコアです(10 = 10,000点分)。'+(+set.yaki!==0?'焼き鳥の人が、あがれた人全員に払います。':'')+'</p>' : '';
+  const err=setupError();
+  return '<section class="box setup">'+left+'</section><section class="box side setup" style="flex:1">'+right+'<div class="spacer"></div>'
+    +'<p class="msg ng" id="serr">'+(err||umaWarn())+'</p><button class="pri" data-a="go" data-v="members"'+(err?' disabled':'')+'>次へ:参加者</button></section>'
+    +(umaPad?vUmaPad():'');
+}
+function vUmaPad(){
+  const i=umaPad.i, u=umaState();
+  const tabs='<div class="ranks" style="grid-template-columns:repeat('+set.players+',minmax(0,1fr));margin-bottom:8px">'+set.uma.map((v,k)=>'<button data-a="uma" data-v="'+k+'"'+(k===i?' class="act"':u.auto===k?' class="auto"':'')+'><small>'+(k+1)+'位'+(u.auto===k?' 自動':'')+'</small>'
+    +(u.auto===k&&k!==i?fmt(u.values[k]):parse(v)==null?'<span class="none">'+(v==='-'?'−':'未入力')+'</span>':fmt(parse(v)))+'</button>').join('')+'</div>';
+  return '<div class="ov"><div class="md"><p class="target">順位ウマ: '+(i+1)+'位を入力中</p><p class="msg">残り1つになると、合計が0になる数字が自動で入ります。</p>'+tabs
+    +'<div class="pad">'+['7','8','9','4','5','6','1','2','3'].map(k=>'<button data-a="ukey" data-v="'+k+'">'+k+'</button>').join('')
+    +'<button class="fn" data-a="ukey" data-v="±">＋/−</button><button data-a="ukey" data-v="0">0</button><button class="fn" data-a="ukey" data-v="back">1字消す</button></div>'
+    +'<p class="msg ng" style="margin:6px 0 0">'+(u.blank===0&&!u.ok?'合計が0になっていません':umaWarn())+'</p>'
+    +'<div style="display:flex;gap:12px;margin-top:8px"><button data-a="uclear">この欄を空にする</button><button class="pri" style="flex:1" data-a="uclose">閉じる</button></div></div></div>';
+}
+function vMembers(){
+  const list=members.map((m,i)=>row('参加者'+(i+1),'<div style="display:flex;gap:6px"><input data-m="'+m.id+'" maxlength="12" autocomplete="off" placeholder="名前(空欄でも可)" value="'+esc(m.name)+'">'
+    +(members.length>set.players&&!games.some(g=>g.h.ids.includes(m.id))?'<button data-a="delm" data-v="'+m.id+'">外す</button>':'')+'</div>')).join('');
+  return '<section class="box">'+list+'</section><section class="box side">'
+    +'<p class="guide">交代で打つ人も追加できます<small>最大6人。打った人は、半荘ごとに選びます。</small></p>'
+    +'<button data-a="addm"'+(members.length>=6?' disabled':'')+'>＋ 人を追加</button><div class="spacer"></div>'
+    +(games.length?'':'<button data-a="go" data-v="setup">戻る(設定)</button>')
+    +'<button class="pri" data-a="go" data-v="play">'+(games.length?'対局に戻る':'対局を始める')+'</button></section>';
+}
+function totals(){ const t={}; members.forEach(m=>t[m.id]=games.reduce((a,g)=>a+(g.r.score[m.id]||0),0)); for(const k in t) t[k]=Math.round(t[k]*100)/100; return t; }
+function scoreTable(summaryTop,editable){
+  const t=totals(), played=id=>games.some(g=>id in g.r.score);
+  const head='<tr><th>'+(isTon()?'対局':'半荘')+'</th>'+members.map(m=>'<th>'+esc(nameOf(m.id))+'</th>').join('')+'</tr>';
+  const sum='<tr class="sum"><td>合計</td>'+members.map(m=>'<td>'+(played(m.id)?fmt(t[m.id]):'−')+'</td>').join('')+'</tr>';
+  const rows=games.map((g,i)=>(editable?'<tr class="tap" data-a="edit" data-v="'+i+'" aria-label="'+nth(i+1)+'を修正"><td>'+nth(i+1)+' ›</td>':'<tr><td>'+nth(i+1)+'</td>')+members.map(m=>'<td>'+(m.id in g.r.score?fmt(g.r.score[m.id]):'')+'</td>').join('')+'</tr>').join('');
+  return '<table>'+head+(summaryTop? sum+summaryTop+'<tr class="sep"><td colspan="'+(members.length+1)+'">'+(isTon()?'対局ごと(全'+games.length+'戦)':'半荘ごと(全'+games.length+'半荘)')+'</td></tr>'+rows : rows+sum)+'</table>';
+}
+function ruleText(){
+  const c=config(), head=c.players+'人打ち'+(c.players===4?' '+(isTon()?'東風戦':'半荘戦'):''); if(c.mode!=='raw') return head+' / 計算済みを入力';
+  const u=c.uma.every(x=>!x)?'なし':c.uma.map(fmt).join(' / ');
+  return head+'<br>'+ten(c.start)+'点持ち<br>'+(c.method==='sink'?'沈みウマ '+c.sink+'('+ten(c.ret)+'点未満)':ten(c.ret)+'点返し')+'<br>順位ウマ '+u+'<br>トビ '+(c.tobi||'なし')+' / 焼き鳥 '+(c.yaki||'なし')+'<br>同点は'+(c.tie==='split'?'分け':'起家に近い順');
+}
+function vPlay(){
+  return '<section class="box">'+(games.length?'<p class="hint">行をタップすると、修正や削除ができます</p><div class="tw play" id="tw">'+scoreTable('',true)+'</div>':'<p class="guide">対局が終わったら、右の「'+nth(1)+'の結果を入力」を押してください</p>')+'</section>'
+    +'<section class="box side" style="flex-basis:260px"><p class="msg">'+ruleText()+'</p><button class="pri" data-a="newgame">'+nth(games.length+1)+'の結果を入力</button>'
+    +'<button data-a="go" data-v="members">参加者の追加・名前の変更</button>'
+    +'<div class="spacer"></div>'
+    +'<button data-a="finish"'+(games.length?'':' disabled')+'>終了する(チップの入力へ)</button></section>';
+}
+
+// ----- 半荘の入力 -----
+// 過去の半荘を開く: 確定したときの内容を、そのまま入力の欄に戻す
+function editEntry(i){
+  const h=games[i].h, str=o=>{ const r={}; for(const k in o) r[k]=String(o[k]); return r; };
+  newEntry();
+  Object.assign(entry,{index:i, ids:h.ids.slice(), buf:str(h.values), adjBuf:str(h.adj), adjOn:Object.keys(h.adj).length>0, tieTop:h.tops.length>0, tops:h.tops.slice(),
+    oya:h.oya.slice(), busted:h.busted.slice(), busters:h.busters.slice(), yakis:h.yakis.slice(), yakiNone:h.yakis.length===0});
+  entry.original=JSON.stringify(hanchan());
+}
+function newEntry(){
+  const last=games.length?games[games.length-1].h.ids:members.slice(0,set.players).map(m=>m.id);
+  entry={index:null, original:null, ids:last.slice(), buf:{}, adjBuf:{}, adjOn:false, tieTop:false, tops:[], oya:[], busted:[], busters:[], yakis:[], yakiNone:false, act:null, fresh:false};
+}
+const parse=s=>(s==null||s===''||s==='-')?null:Number(s);
+function hanchan(){
+  const values={}, adj={};
+  entry.ids.forEach(i=>{ const v=parse(entry.buf[i]); if(v!=null) values[i]=v; const a=parse(entry.adjBuf[i]); if(a!=null&&entry.adjOn) adj[i]=a; });
+  if(entry.tieTop) entry.tops.forEach(i=>delete values[i]);
+  return {ids:members.map(m=>m.id).filter(i=>entry.ids.includes(i)), values, adj, tops:entry.tieTop?entry.tops:[], oya:entry.oya, busted:entry.busted, busters:entry.busters, yakis:entry.yakis};
+}
+function result(){
+  if(entry.tieTop&&entry.tops.filter(i=>entry.ids.includes(i)).length<2) return {ok:false,error:'同点の1位の人を、2人以上選んでください'};
+  const r=calcHanchan(config(),hanchan());
+  // 焼き鳥ありのときは、選び忘れたまま確定できないように「いない」も選んでもらう
+  if(r.ok&&config().mode==='raw'&&config().yaki&&!entry.yakis.length&&!entry.yakiNone) return {ok:false,error:'焼き鳥の人を選んでください(いなければ「いない」)',todo:true};
+  return r;
+}
+const chips=(a,list,sel)=>'<div class="seg">'+list.map(i=>'<button data-a="'+a+'" data-v="'+i+'"'+(sel.includes(i)?' class="on"':'')+'>'+esc(nameOf(i))+'</button>').join('')+'</div>';
+function cellText(buf,isAdj){
+  if(buf==null||buf==='') return '';
+  if(buf==='-') return '−';
+  return isAdj||config().mode!=='raw' ? buf.replace('-','−') : ten(Number(buf));
+}
+// 次に数字ボタンが入る欄。まだ選んでいなければ、空いている最初の欄
+function ensureAct(ids){
+  const dis=i=>entry.tieTop&&entry.tops.includes(i);
+  if(entry.act){ const [k,i]=entry.act; if(ids.includes(i)&&!(k==='v'&&dis(i))&&(k==='v'||entry.adjOn)) return; entry.act=null; }
+}
+// 1位の欄: 持ち点の入力では、自動で出た持ち点も見せる(打ち間違いに気づけるように)
+function autoText(c,ids,i,filled){
+  if(c.mode!=='raw') return '1位(自動)';
+  const v=c.start*c.players-filled.reduce((a,x)=>a+parse(entry.buf[x]),0);
+  return '<small>1位 自動</small>'+ten(v);
+}
+function vInput(){
+  const c=config(), raw=c.mode==='raw', ids=hanchan().ids, r=ids.length===c.players?result():{ok:false,error:'打った人を'+c.players+'人選んでください'};
+  ensureAct(ids);
+  const filled=ids.filter(i=>parse(entry.buf[i])!=null);
+  let h='';
+  if(members.length>c.players) h+='<div class="who">'+row('打った人',chips('who',members.map(m=>m.id),entry.ids))+'</div>';
+  h+='<div class="ghead"><p class="guide">1位の人以外の'+(raw?'持ち点':'結果')+'を入力してください<small>'
+    +(raw?'百の位まで(423 → 42,300点)。':'ウマ・オカ・トビなどを含めた数字を入れます。')+'1位は自動で出ます。'
+    +(raw&&c.tie==='oya'?'<br>1位が同点の場合は、起家に近い人を1位にして、ほかの人を入力してください。':'')+'</small></p>'
+    +(raw&&c.tie==='oya'?'':'<button data-a="tietop"'+(entry.tieTop?' class="on"':'')+'>1位が同点</button>')+'</div>';
+  if(entry.tieTop) h+=row('同点の1位',chips('top',ids,entry.tops));
+  if(r.need) h+=row('起家に近い順',chips('oya',r.need.ids,entry.oya));   // 持ち点の欄より上に出す(下だと隠れる)
+  if(entry.adjOn) h+='<div class="pl adj"><div class="lab" style="font-weight:400">調整は合計0(最後の1人は自動)</div><div class="lab">'+(raw?'持ち点':'結果')+'</div><div class="lab">調整</div><div class="lab" style="text-align:right">スコア</div></div>';
+  h+=ids.map(i=>{
+    const isTie=entry.tieTop&&entry.tops.includes(i), isAuto=!entry.tieTop&&filled.length===ids.length-1&&!filled.includes(i)&&!(entry.act&&entry.act[1]===i&&entry.buf[i]);
+    const act=k=>entry.act&&entry.act[0]===k&&entry.act[1]===i?' act':'';
+    return '<div class="pl'+(entry.adjOn?' adj':'')+'"><div class="nm">'+esc(nameOf(i))+'</div>'
+      +(isTie?'<button class="cell auto" disabled>同点1位(自動)</button>'
+        :'<button class="cell'+(isAuto?' auto':'')+act('v')+'" data-a="cell" data-k="v" data-v="'+i+'">'+(isAuto?autoText(c,ids,i,filled):cellText(entry.buf[i]))+'</button>')
+      +(entry.adjOn?'<button class="cell'+act('a')+'" data-a="cell" data-k="a" data-v="'+i+'" aria-label="調整">'+cellText(entry.adjBuf[i],true)+'</button>':'')
+      +'<div class="res">'+(r.ok?fmt(r.score[i]):'')+'</div></div>';
+  }).join('');
+  if(raw&&c.tobi) h+=row('飛んだ人',chips('busted',ids,entry.busted))+(entry.busted.length?row('受け取る人',chips('busters',ids,entry.busters).replace(/data-v="(\d+)"/g,(m,i)=>m+(entry.busted.includes(+i)?' disabled':''))):'');
+  if(raw&&c.yaki) h+=row('焼き鳥の人',chips('yakis',ids,entry.yakis).replace(/<\/div>$/,'<button data-a="yakinone"'+(entry.yakiNone?' class="on"':'')+'>いない</button></div>'));
+  // 入力の途中は灰色の案内、数字の間違いは赤
+  const waiting=!!r.todo||!r.ok&&filled.length<(entry.tieTop?ids.length-entry.tops.length:ids.length-1);
+  const msg=r.ok?'内容を確認して<br>「'+(entry.index==null?'この結果で確定':'修正を保存')+'」を押してください':r.error;
+  const tg=entry.act?'入力中: '+esc(nameOf(entry.act[1]))+'の'+(entry.act[0]==='a'?'調整':raw?'持ち点':'結果'):'入力する欄をタップしてください';
+  return '<section class="box in" id="left">'+h+'</section><section class="box side in"><p class="target">'+tg+'</p>'
+    +'<div class="pad">'+['7','8','9','4','5','6','1','2','3'].map(k=>'<button data-a="key" data-v="'+k+'">'+k+'</button>').join('')
+    +'<button class="fn" data-a="key" data-v="±">＋/−</button><button data-a="key" data-v="0">0</button><button class="fn" data-a="key" data-v="back">1字消す</button><button class="fn" data-a="clearcell">欄を空に</button><button class="next" data-a="next">次の欄へ</button></div>'
+    +'<button data-a="adj">'+(entry.adjOn?'調整欄を閉じる':'調整欄を表示(点を直接足し引き)')+'</button>'
+    +'<p class="msg'+(!r.ok&&!waiting?' ng':'')+'">'+msg+'</p><div class="spacer"></div>'
+    +(entry.index==null?'':'<button class="del" data-a="delgame">この対局を削除</button>')
+    +'<div style="display:flex;gap:24px"><button data-a="quit">やめる</button><button class="pri" style="flex:1" data-a="commit"'+(r.ok?'':' disabled')+'>'+(entry.index==null?'この結果で確定':'修正を保存')+'</button></div></section>';
+}
+
+// ----- 終了(チップ) -----
+function chipResult(){ const inp={}; members.forEach(m=>{ const v=parse(chip.buf[m.id]); if(v!=null) inp[m.id]=v; }); return Object.assign(zeroSumFill(members.map(m=>m.id),inp),{inp}); }
+function vChip(){
+  const r=chipResult(), blank=members.filter(m=>!(m.id in r.inp)).length;
+  const rows=members.map(m=>'<div class="pl"><div class="nm">'+esc(nameOf(m.id))+'</div><button class="cell'+(chip.act===m.id?' act':'')+(r.auto===m.id&&chip.act!==m.id?' auto':'')+'" data-a="ccell" data-v="'+m.id+'">'
+    +(r.auto===m.id&&chip.act!==m.id?'自動':cellText(chip.buf[m.id],true))+'</button><div class="res">'+(r.ok&&blank<=1?fmt(r.values[m.id])+'枚':'')+'</div></div>').join('');
+  const ready=r.ok&&blank<=1;
+  return '<section class="box"><p class="guide">チップの増えた・減った枚数を入力してください<small>最後の1人は自動で出ます。減った人は「＋/−」でマイナスにします。チップがない場合は「チップなしで終了」を押してください。</small></p>'+rows+'</section>'
+    +'<section class="box side"><p class="target">'+(chip.act==null?'入力する欄をタップしてください':'入力中: '+esc(nameOf(chip.act))+'のチップ')+'</p><div class="pad">'+['7','8','9','4','5','6','1','2','3'].map(k=>'<button data-a="ckey" data-v="'+k+'">'+k+'</button>').join('')
+    +'<button class="fn" data-a="ckey" data-v="±">＋/−</button><button data-a="ckey" data-v="0">0</button><button class="fn" data-a="ckey" data-v="back">1字消す</button></div>'
+    +'<p class="msg'+(blank===0&&!r.ok?' ng':'')+'">'+(ready?'':(blank===0?'枚数の合計が0になっていません':''))+'</p><div class="spacer"></div>'
+    +'<button data-a="nochip">チップなしで終了</button><div style="display:flex;gap:8px"><button data-a="go" data-v="play">戻る</button><button class="pri" style="flex:1" data-a="cdone"'+(ready?'':' disabled')+'>結果を見る</button></div></section>';
+}
+function vResult(){
+  const wins=id=>games.filter(g=>g.r.rank[id]===1).length, played=id=>games.filter(g=>id in g.r.rank).length;
+  const avg=id=>played(id)?(games.reduce((a,g)=>a+(g.r.rank[id]||0),0)/played(id)).toFixed(2):'−';
+  const line=(l,f)=>'<tr><td>'+l+'</td>'+members.map(m=>'<td>'+f(m.id)+'</td>').join('')+'</tr>';
+  const summary=(chip&&chip.values?line('チップ',i=>fmt(chip.values[i])+'枚'):'')+line('打った回数',i=>played(i)+'回')+line('1位',i=>played(i)?wins(i)+'回':'−')+line('平均順位',avg);
+  const t=totals(), order=members.filter(m=>played(m.id)).sort((a,b)=>t[b.id]-t[a.id]);
+  return '<section class="box"><div class="tw">'+scoreTable(summary)+'</div></section><section class="box side" style="flex-basis:240px"><p class="guide">今日の結果<small>スコアの順</small></p>'
+    +order.map(m=>'<div style="display:flex;justify-content:space-between;gap:8px;font-size:18px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(order.findIndex(x=>t[x.id]===t[m.id])+1)+'. '+esc(nameOf(m.id))+'</span><b>'+fmt(t[m.id])+'</b></div>').join('')
+    +'<div class="spacer"></div><button data-a="go" data-v="play">対局に戻る</button><button data-a="reset" style="margin-top:20px">新しく始める<br><small>今の記録は消えます</small></button></section>';
+}
+
+const VIEWS={setup:['設定',vSetup],members:['参加者',vMembers],play:['対局',vPlay],input:['半荘の入力',vInput],chip:['終了',vChip],result:['結果',vResult]};
+function render(){
+  const old=$('left'), top=old?old.scrollTop:0;
+  $('title').textContent=screen==='input'?(entry.index==null?nth(games.length+1)+'の入力':nth(entry.index+1)+'の修正'):VIEWS[screen][0];
+  $('main').innerHTML=VIEWS[screen][1]();
+  if($('left')) $('left').scrollTop=top;
+  // 新しく入力したあとは最新の行へ。過去の行を直したあとは、見ていた位置のまま
+  if(screen==='play'&&$('tw')){ $('tw').scrollTop=playTop==null?$('tw').scrollHeight:playTop; playTop=null; }
+}
+// 数字ボタン(最大4けた)
+// fresh: true=欄を押した直後 / 'sign'=直後に＋/−を押した。次の数字は古い数字を置き換える
+function press(obj,buf,id,k){
+  const cur=buf[id]||'';
+  if(obj.fresh&&k!=='back'){
+    if(k==='±'){ buf[id]=typed(cur,k); obj.fresh='sign'; return; }
+    buf[id]=typed(obj.fresh==='sign'&&cur[0]==='-'?'-':'',k);
+  } else buf[id]=typed(cur,k);
+  obj.fresh=false;
+}
+function typed(s,k){
+  s=s||'';
+  if(k==='back') return s.slice(0,-1);
+  if(k==='±') return s[0]==='-'?s.slice(1):'-'+s;
+  const sign=s[0]==='-'?'-':'', d=s.slice(sign.length);
+  return d.length>=4?s:sign+(d==='0'?'':d)+k;
+}
+const toggle=(a,v)=>a.includes(v)?a.filter(x=>x!==v):a.concat(v);
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]'); if(!b||b.disabled) return;
+  const a=b.dataset.a, v=b.dataset.v, k=b.dataset.k, id=+v;
+  if(a==='uma'){ umaPad={i:+v,fresh:true}; }
+  else if(a==='ukey'){ startOwnUma(umaPad.i); press(umaPad,set.uma,umaPad.i,v); }
+  else if(a==='uclear'){ startOwnUma(umaPad.i); set.uma[umaPad.i]=''; umaPad.fresh=true; }
+  else if(a==='uclose') umaPad=null;
+  else if(a==='set'){
+    if(String(set[k])===v) return;
+    set[k]=k==='players'?+v:v;
+    if(k==='umaKey') set.uma=v==='free'? set.uma.map(()=>'') : presetUma(set.players,v).map(String);
+    if(k==='players'){ Object.assign(set,DEF[set.players]); set.uma=set.uma.slice(); while(members.length<set.players) members.push({id:nextId++,name:''}); if(set.players===3&&members.length===4&&!members[3].name) members.pop(); }
+  }
+  else if(a==='pt') set[k]=Math.min(1000,Math.max(10,set[k]+ +b.dataset.d));
+  else if(a==='go') screen=v;
+  else if(a==='addm'){ if(members.length<6) members.push({id:nextId++,name:''}); }
+  else if(a==='delm') members=members.filter(m=>m.id!==id);
+  else if(a==='newgame'){ newEntry(); screen='input'; }
+  else if(a==='who'){
+    if(entry.ids.includes(id)) entry.ids=entry.ids.filter(x=>x!==id); else if(entry.ids.length<set.players) entry.ids.push(id);
+    Object.assign(entry,{tops:[],oya:[],busted:[],busters:[],yakis:[],act:null});
+  }
+  else if(a==='cell'){ entry.act=[k,id]; entry.fresh=true; }
+  else if(a==='key'){
+    if(!entry.act) return;                      // 入力先を選ぶまで、数字は入れない(1位の人の欄に入らないように)
+    const t=entry.act[0]==='v'?entry.buf:entry.adjBuf;
+    press(entry,t,entry.act[1],v); entry.oya=[];
+  }
+  else if(a==='clearcell'){ if(!entry.act) return; delete (entry.act[0]==='v'?entry.buf:entry.adjBuf)[entry.act[1]]; entry.fresh=true; entry.oya=[]; }
+  else if(a==='next'){
+    const k2=entry.act?entry.act[0]:'v', ids=hanchan().ids, blank=ids.filter(i=>parse(entry.buf[i])==null);
+    const autoId=k2==='v'&&!entry.tieTop&&blank.length===1?blank[0]:null;
+    const list=ids.filter(i=>!(entry.tieTop&&entry.tops.includes(i))&&i!==autoId);
+    const at=entry.act?list.indexOf(entry.act[1]):-1;
+    if(at+1<list.length){ entry.act=[k2,list[at+1]]; entry.fresh=true; } else entry.act=null;
+  }
+  else if(a==='quit'){
+    const dirty=entry.index==null ? Object.values(entry.buf).concat(Object.values(entry.adjBuf)).some(x=>x) : JSON.stringify(hanchan())!==entry.original;
+    if(dirty&&!confirm(entry.index==null?'入力した内容は消えます。やめますか?':'直した内容は保存されません。やめますか?')) return;
+    screen='play';
+  }
+  else if(a==='yakinone'){ entry.yakiNone=!entry.yakiNone; if(entry.yakiNone) entry.yakis=[]; }
+  else if(a==='tietop'){ entry.tieTop=!entry.tieTop; entry.tops=[]; entry.act=null; }
+  else if(a==='top'){ entry.tops=toggle(entry.tops,id); if(entry.tops.includes(id)){ delete entry.buf[id]; if(entry.act&&entry.act[1]===id) entry.act=null; } }
+  else if(a==='busted'){ entry.busted=toggle(entry.busted,id); entry.busters=entry.busters.filter(x=>!entry.busted.includes(x)); if(!entry.busted.length) entry.busters=[]; }
+  else if(a==='busters'||a==='yakis'||a==='oya'){ entry[a]=toggle(entry[a],id); if(a==='yakis') entry.yakiNone=false; }
+  else if(a==='adj'){ if(entry.adjOn&&Object.values(entry.adjBuf).some(x=>x)&&!confirm('調整欄の数字は消えます。閉じますか?')) return; entry.adjOn=!entry.adjOn; if(!entry.adjOn){ entry.adjBuf={}; if(entry.act&&entry.act[0]==='a') entry.act=null; } }
+  else if(a==='commit'){ const r=result(); if(r.ok){ const g={h:JSON.parse(JSON.stringify(hanchan())),r}; if(entry.index==null){ games.push(g); playTop=null; } else games[entry.index]=g; chip=null; screen='play'; } }
+  else if(a==='edit'){ playTop=$('tw')?$('tw').scrollTop:null; editEntry(+v); screen='input'; }
+  else if(a==='delgame'){ if(confirm(nth(entry.index+1)+'を削除します。'+(entry.index<games.length-1?'後の対局は番号が1つ前になります。':'')+'よろしいですか?')){ games.splice(entry.index,1); chip=null; screen='play'; } }
+  else if(a==='finish'){ if(!confirm('対局を終了して、チップの入力に進みますか?')) return; chip={buf:{},act:null,values:null}; screen='chip'; }
+  else if(a==='ccell'){ chip.act=id; chip.fresh=true; }
+  else if(a==='ckey'){ if(chip.act==null) return; press(chip,chip.buf,chip.act,v); }
+  else if(a==='cdone'){ chip.values=chipResult().values; screen='result'; }
+  else if(a==='nochip'){ chip=null; screen='result'; }
+  else if(a==='reset'){ if(!confirm('今日の記録を消して、最初から始めます。よろしいですか?')) return; games=[]; chip=null; members=Array.from({length:set.players},()=>({id:nextId++,name:''})); screen='setup'; }
+  render();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.m) members.find(m=>m.id===+t.dataset.m).name=t.value;
+  else if(t.dataset.f){ set[t.dataset.f]=t.value; const err=setupError(), go=document.querySelector('[data-v=members]'); go.disabled=!!err; $('serr').textContent=err||umaWarn(); }
+});
+// 保存がないので、読み込み直しで消える前に確認する
+window.addEventListener('beforeunload',e=>{ if(games.length){ e.preventDefault(); e.returnValue=''; } });
+render();
+</script>
+</body>
+</html>
