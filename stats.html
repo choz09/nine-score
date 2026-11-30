@@ -98,7 +98,7 @@ function render(){
     +'<section class="box chart"><h2>順位の流れ(直近'+S.recent.length+'戦・右が新しい)</h2><div id="plot"></div><div class="readout"><span>'+(S.recent.length<2?'2戦以上で流れが分かります':'グラフか下のボタンで対局を選べます')+'</span><button data-step="-1">‹ 前の対局</button><button data-step="1">次の対局 ›</button></div></section></div>'
     +'<div class="col"><section class="box"><h2>順位の割合</h2>'+bars+'</section><section class="box"><h2>詳しい数字</h2><table>'
     +(filter.players===3?rateLine('浮き率(返し点以上)',S.uki):line('連対率(2位以内)',pct(S.rentai)))+rateLine('飛び率',S.tobi)+rateLine('焼き鳥率',S.yaki)
-    +line('最高スコア',fmt(S.best))+line('最低スコア',fmt(S.worst))+line('チップの合計(枚)',fmt(S.chips))+'</table><p class="note">'+(filter.players===3?'浮き率・':'')+'飛び率・焼き鳥率は、記録がある対局だけで計算します</p></section></div>';
+    +line('最高スコア',fmt(S.best))+line('最低スコア',fmt(S.worst))+line('チップ収支 トータル(枚)',S.chipTimes?fmt(S.chips):'−',S.chipTimes?'全'+S.chipTimes+'回':'記録なし')+line('チップ収支 平均(枚)',S.chipAvg==null?'−':fmt(S.chipAvg),S.chipTimes?'1回あたり':'')+'</table><p class="note">'+(filter.players===3?'浮き率・':'')+'飛び率・焼き鳥率は、記録がある対局だけで計算します</p></section></div>';
   if(S.recent.length===1) picked=0;   // 1戦だけのときは、最初から内容を出す
   drawChart();
 }

@@ -12,6 +12,10 @@ function matches(x,f){
   return x.players===f.players && (f.players!==4 || x.length===f.length) && (f.period!=='month' || x.date.slice(0,7)===f.month);
 }
 const round2=v=>Math.round(v*100)/100||0;
+function chipSummary(list){
+  const total=list.reduce((a,c)=>a+c.count,0);
+  return {chips:total, chipTimes:list.length, chipAvg:list.length?Math.round(total/list.length*10)/10||0:null};
+}
 function summarize(records, chips, f){
   const list=records.filter(r=>matches(r,f)), n=list.length;
   const counts=Array.from({length:f.players},(_,i)=>list.filter(r=>r.rank===i+1).length);
@@ -24,7 +28,8 @@ function summarize(records, chips, f){
     total:round2(sum), best:n?Math.max(...list.map(r=>r.score)):null, worst:n?Math.min(...list.map(r=>r.score)):null,
     rentai:n?list.filter(r=>r.rank<=2).length/n:null,
     tobi:rate('busted'), yaki:rate('yaki'), uki:rate('uki'),
-    chips:chips.filter(c=>matches(c,f)).reduce((a,c)=>a+c.count,0),
+    // チップは対局の終わりにまとめて記録するので、平均は「記録した回」あたり(チップなしで終了した回は数えない)
+    ...chipSummary(chips.filter(c=>matches(c,f))),
     recent:list.slice(-50)
   };
 }
