@@ -38,11 +38,11 @@ h2{font-size:15px;margin:0 0 4px;color:var(--sub)}
 .bar i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0}
 .bar .track{border-left:2px solid var(--ctl)}
 .bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bar .v small{font-size:15px;color:var(--sub);margin-left:5px}
+.bar .v small{display:inline-block;width:46px;text-align:right;font-size:15px;color:var(--sub);margin-left:5px}
 table{width:100%;border-collapse:collapse;font-size:16px}
 td{border-bottom:1px solid var(--grid);padding:3px 0;font-variant-numeric:tabular-nums}
-td:last-child{text-align:right;font-weight:700;white-space:nowrap}
-td small{font-weight:400;font-size:15px;color:var(--sub);margin-left:6px}
+td.num{text-align:right;font-weight:700;white-space:nowrap}
+td.of{width:84px;text-align:right;font-size:15px;color:var(--sub);white-space:nowrap;padding-left:8px}
 tr:last-child td{border-bottom:0}
 .empty{grid-column:1 / -1;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--sub)}
 @media (min-width:1200px) and (min-height:700px){ header,.filters,main{zoom:1.25} }
@@ -91,14 +91,14 @@ function render(){
   if(!S.n){ $('main').innerHTML='<section class="box empty">この条件の記録は、まだありません</section>'; return; }
   const tile=(l,v,u)=>'<div class="box tile"><span>'+l+'</span><b>'+v+(u?'<small>'+u+'</small>':'')+'</b></div>';
   const bars=S.counts.map((c,i)=>'<div class="bar"><span>'+(i+1)+'位</span><div class="track">'+(c?'<i style="width:'+(S.ratios[i]*100)+'%"></i>':'')+'</div><span class="v">'+pct(S.ratios[i])+'<small>'+c+'回</small></span></div>').join('');
-  const line=(l,v,note)=>'<tr><td>'+l+'</td><td>'+v+(note?'<small>'+note+'</small>':'')+'</td></tr>';
+  const line=(l,v,note)=>'<tr><td>'+l+'</td><td class="num">'+v+'</td><td class="of">'+(note||'')+'</td></tr>';
   const rateLine=(l,r)=>line(l,pct(r.rate),r.of?r.hit+'/'+r.of+'戦':'記録なし');
   $('main').innerHTML=
     '<div class="col"><div class="tiles">'+tile('対戦数',S.n,'戦')+tile('平均順位',S.avgRank.toFixed(2))+tile('合計スコア',fmt(S.total))+'</div>'
     +'<section class="box chart"><h2>順位の流れ(直近'+S.recent.length+'戦・右が新しい)</h2><div id="plot"></div><div class="readout"><span>'+(S.recent.length<2?'2戦以上で流れが分かります':'グラフか下のボタンで対局を選べます')+'</span><button data-step="-1">‹ 前の対局</button><button data-step="1">次の対局 ›</button></div></section></div>'
     +'<div class="col"><section class="box"><h2>順位の割合</h2>'+bars+'</section><section class="box"><h2>詳しい数字</h2><table>'
     +(filter.players===3?rateLine('浮き率(返し点以上)',S.uki):line('連対率(2位以内)',pct(S.rentai)))+rateLine('飛び率',S.tobi)+rateLine('焼き鳥率',S.yaki)
-    +line('最高スコア',fmt(S.best))+line('最低スコア',fmt(S.worst))+line('チップの合計',fmt(S.chips)+'枚')+'</table><p class="note">'+(filter.players===3?'浮き率・':'')+'飛び率・焼き鳥率は、記録がある対局だけで計算します</p></section></div>';
+    +line('最高スコア',fmt(S.best))+line('最低スコア',fmt(S.worst))+line('チップの合計(枚)',fmt(S.chips))+'</table><p class="note">'+(filter.players===3?'浮き率・':'')+'飛び率・焼き鳥率は、記録がある対局だけで計算します</p></section></div>';
   if(S.recent.length===1) picked=0;   // 1戦だけのときは、最初から内容を出す
   drawChart();
 }
