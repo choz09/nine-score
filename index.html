@@ -12,6 +12,8 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI",sans-serif;display:flex;flex-direction:column;touch-action:manipulation}
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--head);color:var(--gold);padding:4px 16px;min-height:46px}
 header b{font-size:20px}header span{font-size:15px}header small{justify-self:end;color:#f7f4ec;font-size:13px}
+header small button{min-height:44px;font-size:15px;background:transparent;color:#f7f4ec;border-color:var(--gold);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#title{justify-self:start}
 main{flex:1;min-height:0;display:flex;gap:12px;padding:10px 14px;overflow:auto}
 .box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:auto;flex:1}
 .side{background:var(--panel);flex:0 0 320px}
@@ -79,14 +81,39 @@ tr.sep td{border-top:2px solid var(--ink);font-size:14px;color:var(--sub);font-w
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5}
 .md{background:var(--bg);border-radius:8px;padding:14px 18px;width:min(420px,94vw);max-height:98vh;overflow:auto}
 .md .msg{min-height:0;margin:0 0 8px;text-align:center;font-size:14px}
+#acc[hidden]{display:none}
+button[data-a=delm]{flex:none;white-space:nowrap}
+#acc .md{display:flex;flex-direction:column;gap:8px}
+#acc .md .msg{margin:0;text-align:left;min-height:0}
+#acc .md.acc2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;width:min(720px,96vw)}
+.acc2>div:first-child{display:flex;flex-direction:column;gap:6px;min-width:0}
+.acc2 .guide{margin:0}
+.pinbox{display:flex;justify-content:space-between;align-items:center}
+.pinbox b{font-size:20px;letter-spacing:4px}
+.pinbox.act{outline:3px solid var(--goldink);outline-offset:-1px}
+.pinpad{align-content:center}
+.pinpad button{min-height:60px}
+.friends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:44px;gap:6px;overflow:auto;flex:0 1 auto;min-height:94px}
+.friends button{overflow:hidden;white-space:normal;word-break:break-all;line-height:1.15;font-size:15px;padding:0 4px 2px}
+.quitbtn{margin-top:16px;width:100%}
+.members{overflow:hidden}.members>*{flex:none}.members>.friends{flex:0 1 auto}
+.final>*{flex:none}.final>.ranking{flex:0 1 auto;min-height:0;overflow:auto}
+.statswrap{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--head)}
+.statsbar{display:flex;align-items:center;gap:14px;padding:6px 14px;color:#f7f4ec}
+.statsbar span{flex:1;font-size:14px}
+.statsbar span b{display:block;font-size:18px;color:var(--gold)}
+.statsbar select{font:inherit;font-size:17px;min-height:42px;border-radius:6px;padding:0 8px;max-width:260px}
+.statswrap iframe{flex:1;border:0;width:100%;background:var(--bg)}
 @media (min-width:1200px) and (min-height:700px){ header,main{zoom:1.25} }
 @media (max-width:760px){ main{flex-direction:column} .box{flex:none;overflow:visible} .side{flex:none} }
 </style>
 </head>
 <body>
-<header><b id="title">成績計算</b><span>麻雀NINE</span><small>サンプル版(保存されません)</small></header>
+<header><b id="title">成績計算</b><span>麻雀NINE</span><small id="account">サンプル版(保存されません)</small></header>
 <main id="main"></main>
+<div id="acc" hidden></div>
 <script src="calc.js"></script>
+<script src="account.js"></script>
 <script>
 // 3人打ちは沈みウマ(順位ウマなし)、4人打ちはオカ+順位ウマが初期値
 const DEF={3:{start:350,ret:400,method:'sink',umaKey:'0',uma:['0','0','0']},4:{start:250,ret:300,method:'oka',umaKey:'10-20',uma:['20','10','-10','-20']}};
@@ -181,8 +208,8 @@ function vUmaPad(){
 function vMembers(){
   const list=members.map((m,i)=>row('参加者'+(i+1),'<div style="display:flex;gap:6px"><input data-m="'+m.id+'" maxlength="12" autocomplete="off" placeholder="名前(空欄でも可)" value="'+esc(m.name)+'">'
     +(members.length>set.players&&!games.some(g=>g.h.ids.includes(m.id))?'<button data-a="delm" data-v="'+m.id+'">外す</button>':'')+'</div>')).join('');
-  return '<section class="box">'+list+'</section><section class="box side">'
-    +'<p class="guide">交代で打つ人も追加できます<small>最大6人。打った人は、半荘ごとに選びます。</small></p>'
+  return '<section class="box">'+list+'</section><section class="box side members">'
+    +'<p class="guide">交代で打つ人も追加できます<small>最大6人。打った人は、半荘ごとに選びます。</small></p>'+vFriends()
     +'<button data-a="addm"'+(members.length>=6?' disabled':'')+'>＋ 人を追加</button><div class="spacer"></div>'
     +(games.length?'':'<button data-a="go" data-v="setup">戻る(設定)</button>')
     +'<button class="pri" data-a="go" data-v="play">'+(games.length?'対局に戻る':'対局を始める')+'</button></section>';
@@ -308,14 +335,15 @@ function vResult(){
   const line=(l,f)=>'<tr><td>'+l+'</td>'+members.map(m=>'<td>'+f(m.id)+'</td>').join('')+'</tr>';
   const summary=(chip&&chip.values?line('チップ',i=>fmt(chip.values[i])+'枚'):'')+line('打った回数',i=>played(i)+'回')+line('1位',i=>played(i)?wins(i)+'回':'−')+line('平均順位',avg);
   const t=totals(), order=members.filter(m=>played(m.id)).sort((a,b)=>t[b.id]-t[a.id]);
-  return '<section class="box"><div class="tw">'+scoreTable(summary)+'</div></section><section class="box side" style="flex-basis:240px"><p class="guide">今日の結果<small>スコアの順</small></p>'
+  return '<section class="box"><div class="tw">'+scoreTable(summary)+'</div></section><section class="box side final" style="flex-basis:240px"><p class="guide">今日の結果<small>スコアの順</small></p><div class="ranking">'
     +order.map(m=>'<div style="display:flex;justify-content:space-between;gap:8px;font-size:18px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(order.findIndex(x=>t[x.id]===t[m.id])+1)+'. '+esc(nameOf(m.id))+'</span><b>'+fmt(t[m.id])+'</b></div>').join('')
-    +'<div class="spacer"></div><button data-a="go" data-v="play">対局に戻る</button><button data-a="reset" style="margin-top:20px">新しく始める<br><small>今の記録は消えます</small></button></section>';
+    +'</div><div class="spacer"></div>'+vSave()+'<button data-a="go" data-v="play">対局に戻る</button><button data-a="reset" style="margin-top:20px">新しく始める<br><small>今の記録は消えます</small></button></section>';
 }
 
 const VIEWS={setup:['設定',vSetup],members:['参加者',vMembers],play:['対局',vPlay],input:['半荘の入力',vInput],chip:['終了',vChip],result:['結果',vResult]};
 function render(){
   const old=$('left'), top=old?old.scrollTop:0;
+  renderAccount();
   $('title').textContent=screen==='input'?(entry.index==null?nth(games.length+1)+'の入力':nth(entry.index+1)+'の修正'):VIEWS[screen][0];
   $('main').innerHTML=VIEWS[screen][1]();
   if($('left')) $('left').scrollTop=top;
@@ -355,7 +383,7 @@ document.addEventListener('click',e=>{
     if(k==='players'){ Object.assign(set,DEF[set.players]); set.uma=set.uma.slice(); while(members.length<set.players) members.push({id:nextId++,name:''}); if(set.players===3&&members.length===4&&!members[3].name) members.pop(); }
   }
   else if(a==='pt') set[k]=Math.min(1000,Math.max(10,set[k]+ +b.dataset.d));
-  else if(a==='go') screen=v;
+  else if(a==='go'){ if(screen==='setup'&&v==='members'&&user) api('settings',{token:user.token,settings:set}); screen=v; }
   else if(a==='addm'){ if(members.length<6) members.push({id:nextId++,name:''}); }
   else if(a==='delm') members=members.filter(m=>m.id!==id);
   else if(a==='newgame'){ newEntry(); screen='input'; }
@@ -396,7 +424,7 @@ document.addEventListener('click',e=>{
   else if(a==='ckey'){ if(chip.act==null) return; press(chip,chip.buf,chip.act,v); }
   else if(a==='cdone'){ chip.values=chipResult().values; screen='result'; }
   else if(a==='nochip'){ chip=null; screen='result'; }
-  else if(a==='reset'){ if(!confirm('今日の記録を消して、最初から始めます。よろしいですか?')) return; games=[]; chip=null; members=Array.from({length:set.players},()=>({id:nextId++,name:''})); screen='setup'; }
+  else if(a==='reset'){ if(!confirm((conn&&!isSaved()?'まだ保存していない内容があります。':'')+'今日の記録を消して、最初から始めます。よろしいですか?')) return; saveState={id:null,saved:'',busy:false,msg:''}; games=[]; chip=null; members=Array.from({length:set.players},()=>({id:nextId++,name:''})); screen='setup'; }
   render();
 });
 document.addEventListener('input',e=>{
@@ -405,7 +433,7 @@ document.addEventListener('input',e=>{
   else if(t.dataset.f){ set[t.dataset.f]=t.value; const err=setupError(), go=document.querySelector('[data-v=members]'); go.disabled=!!err; $('serr').textContent=err||umaWarn(); }
 });
 // 保存がないので、読み込み直しで消える前に確認する
-window.addEventListener('beforeunload',e=>{ if(games.length){ e.preventDefault(); e.returnValue=''; } });
+window.addEventListener('beforeunload',e=>{ if(games.length&&!(conn&&isSaved())){ e.preventDefault(); e.returnValue=''; } });
 render();
 </script>
 </body>

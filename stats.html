@@ -50,7 +50,7 @@ tr:last-child td{border-bottom:0}
 </style>
 </head>
 <body>
-<header><b>個人成績</b><span>麻雀NINE</span><small>サンプルデータです</small></header>
+<header id="hd"><b>個人成績</b><span>麻雀NINE</span><small>サンプルデータです</small></header>
 <div class="filters" id="filters"></div>
 <main id="main"></main>
 <script src="stats.js"></script>
@@ -72,8 +72,17 @@ function sample(){
   add(4,'han',86,110); add(4,'ton',23,60); add(3,null,64,90);
   return {records,chips};
 }
-const DATA=sample(), q=new URLSearchParams(location.search);
-const filter={players:+q.get('players')||4, length:q.get('length')||'han', period:q.get('period')||'all', month:ymd(new Date()).slice(0,7)};
+const q=new URLSearchParams(location.search);
+// 成績ツールの中で開いたときは、ログインした人の数字を親の画面から受け取る
+const real=q.get('embed')==='1'&&window.parent!==window&&window.parent.statsData ? window.parent.statsData() : null;
+const DATA=q.get('embed')==='1' ? (real||{records:[],chips:[]}) : sample();
+if(q.get('embed')==='1'){
+  document.getElementById('hd').style.display='none';   // 名前は、外側の帯に出す
+  document.addEventListener('pointerdown',()=>window.parent.statsTouched&&window.parent.statsTouched());
+}
+const filter={players:+q.get('players')||4, length:q.get('length')||'han', period:q.get('period')||'all', month:(real&&real.month)||ymd(new Date()).slice(0,7)};
+// 記録がある方を最初に表示する
+if(real&&!q.get('players')&&real.records.length){ const last=real.records[real.records.length-1]; filter.players=last.players; if(last.length) filter.length=last.length; }
 
 const $=id=>document.getElementById(id);
 const fmt=x=>x==null?'−':(x>0?'+':x<0?'−':'±')+Math.abs(x);
