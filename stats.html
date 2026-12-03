@@ -36,6 +36,7 @@ h2{font-size:15px;margin:0 0 4px;color:var(--sub)}
 .col .box:last-child:not(.chart){flex:1}
 .bar{display:grid;grid-template-columns:34px minmax(0,1fr) 126px;gap:8px;align-items:center;font-size:16px;height:25px}
 .bar i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0}
+.bar.r1 i{background:#B8860B}.bar.r2 i{background:#CFAE5E}.bar.r3 i{background:#A99C82}.bar.r4 i{background:#7C7468}
 .bar .track{border-left:2px solid var(--ctl)}
 .bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar .v small{display:inline-block;width:46px;text-align:right;font-size:15px;color:var(--sub);margin-left:5px}
@@ -99,7 +100,7 @@ function render(){
   S=summarize(DATA.records,DATA.chips,filter); picked=null;
   if(!S.n){ $('main').innerHTML='<section class="box empty">この条件の記録は、まだありません</section>'; return; }
   const tile=(l,v,u)=>'<div class="box tile"><span>'+l+'</span><b>'+v+(u?'<small>'+u+'</small>':'')+'</b></div>';
-  const bars=S.counts.map((c,i)=>'<div class="bar"><span>'+(i+1)+'位</span><div class="track">'+(c?'<i style="width:'+(S.ratios[i]*100)+'%"></i>':'')+'</div><span class="v">'+pct(S.ratios[i])+'<small>'+c+'回</small></span></div>').join('');
+  const bars=S.counts.map((c,i)=>'<div class="bar r'+(i+1)+'"><span>'+(i+1)+'位</span><div class="track">'+(c?'<i style="width:'+(S.ratios[i]*100)+'%"></i>':'')+'</div><span class="v">'+pct(S.ratios[i])+'<small>'+c+'回</small></span></div>').join('');
   const line=(l,v,note)=>'<tr><td>'+l+'</td><td class="num">'+v+'</td><td class="of">'+(note||'')+'</td></tr>';
   // チップ収支は1半荘あたりの平均。右の列は、計算に使った半荘数(東風戦は回戦)
   const unit=filter.players===4&&filter.length==='ton'?'回戦':'半荘';

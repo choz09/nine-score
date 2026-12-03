@@ -40,20 +40,31 @@ async function saveGames(){
   saveState.busy=true; saveState.msg='保存しています…'; render();
   const r=await api('save',{token:user.token, session:payload});
   saveState.busy=false;
-  if(r.ok){ saveState.saved=JSON.stringify(payload); saveState.msg=''; if(user) user.friends=r.friends; api('settings',{token:user&&user.token, settings:set}); }
+  if(r.ok){ saveState.saved=JSON.stringify(payload); saveState.skipped=r.skipped||[]; saveState.msg=''; if(user) user.friends=r.friends; api('settings',{token:user&&user.token, settings:set}); }
   else { saveState.msg=r.msg||'保存できませんでした'; if(r.error==='auth') user=null; }
   render();
 }
 
+// 記録されなかった人(未登録・名前なし)。表の下の幅の広い場所にまとめて出す(名前の途中では折り返さない)
+const namelessNames=()=>members.filter(m=>!m.name.trim()&&games.some(g=>g.h.ids.includes(m.id))).map(m=>nameOf(m.id));
+function skippedBar(){
+  if(!saveState.saved||saveState.msg||!isSaved()) return '';
+  const list=saveState.skipped||[], nameless=namelessNames();
+  const names=list.map((n,i)=>'<span class="nb">'+esc(n)+(/(さん|くん|ちゃん)$/.test(n)?'':'さん')+(i<list.length-1?'・</span><wbr>':'の記録は残りません</span>')).join('');
+  const lines=[];
+  if(list.length) lines.push(names+'<br>(成績ツールに登録していないため)');
+  if(nameless.length) lines.push(esc(nameless.join('・'))+'は名前がないので記録は残りません');
+  return lines.length?'<p class="skipbar">'+lines.join('<br>')+'</p>':'';
+}
 // 結果の画面に出す、保存の欄
 function vSave(){
   if(!conn) return '';
-  const nameless=members.filter(m=>!m.name.trim()&&games.some(g=>g.h.ids.includes(m.id))).map(m=>nameOf(m.id));
-  if(!user) return '<button class="pri" data-x="login">ログインして記録を保存</button><p class="msg">'+esc(saveState.msg||'ログインすると、今日の記録を保存できます')+'</p>';
+  const nameless=namelessNames();
+  if(!user) return '<button class="pri" data-x="login">ログインして<br>記録を保存</button><p class="msg">'+(saveState.msg?esc(saveState.msg):'記録が残るのは、<br>成績ツールに<br>登録した方だけです')+'</p>';
   const done=isSaved();
   return '<button class="pri" data-x="save"'+(done||saveState.busy?' disabled':'')+'>'+(done?'保存しました':saveState.saved?'直した内容を保存':'記録を保存')+'</button>'
     +(done?'<button class="pri" data-x="finishout">ログアウトして終了</button>':'')
-    +'<p class="msg'+(saveState.msg&&!saveState.busy?' ng':'')+'">'+esc(saveState.msg||(nameless.length?nameless.join('・')+'は名前がないので保存されません':''))+'</p>';
+    +'<p class="msg'+(saveState.msg&&!saveState.busy?' ng':'')+'">'+esc(saveState.msg||(!done&&nameless.length?nameless.join('・')+'は名前がないので保存されません':''))+'</p>';
 }
 // 参加者の画面に出す、一緒に打ったことがある人
 function vFriends(){
@@ -103,17 +114,17 @@ function renderDlg(){
   const o=overlay();
   o.className=dlg?'ov':''; o.hidden=!dlg;
   if(!dlg){ o.innerHTML=''; return; }
-  const d=dlg, nameBox='<div class="lab">名前(アプリのアカウント名)。入力できたらキーボードの完了を押してください</div><input id="accName" enterkeyhint="done" maxlength="12" autocomplete="off" autocapitalize="off" value="'+esc(d.name)+'">';
+  const d=dlg, nameBox='<div class="lab">'+(d.type==='register'?'アプリのアカウント名と同じ名前を入力してください<br>(アプリとは別の登録です)':'名前(アプリのアカウント名と同じ名前)')+'</div><input id="accName" enterkeyhint="done" maxlength="12" autocomplete="off" autocapitalize="off" value="'+esc(d.name)+'">';
   const pinBtn=(f,label)=>'<button class="pinbox'+(d.field===f?' act':'')+'" data-x="field" data-v="'+f+'">'+label+' <b>'+dots(d[f])+'</b></button>';
   let h='';
   if(d.type==='login'||d.type==='register'){
     const reg=d.type==='register';
-    h='<div class="md acc2"><div><p class="guide">'+(reg?'はじめての登録':'ログイン')+'</p>'+nameBox+pinBtn('pin','暗証番号(4けた)')+(reg?pinBtn('pin2','もう一度'):'')
+    h='<div class="md acc2"><div><p class="guide">'+(reg?'はじめての登録':'ログイン')+'</p>'+nameBox+pinBtn('pin','暗証番号(4けた)')+'<div class="pinnote">成績ツール専用の番号です。<br>アプリのパスワードとは別です</div>'+(reg?pinBtn('pin2','もう一度'):'')
       +(reg?'<div class="lab">成績の公開(あとから変えられます)</div><div class="seg"><button data-x="pub" data-v="1"'+(d.isPublic?' class="on"':'')+'>公開</button><button data-x="pub" data-v="0"'+(d.isPublic?'':' class="on"')+'>非公開</button></div>'
         +'<p class="msg">名前と成績を保存します。'+(d.isPublic?'公開にすると、一緒に打ったことがある人が、あなたの成績を見られます。':'非公開にすると、通算の成績はあなただけが見られます。')+'</p>':'')
       +'<p class="msg ng">'+esc(d.msg)+'</p>'
       +'<button class="pri" data-x="submit"'+(d.busy?' disabled':'')+'>'+(d.busy?'通信しています…':reg?'登録する':'ログイン')+'</button>'
-      +'<button data-x="switch">'+(reg?'登録済みの方はログイン':'はじめての方は登録')+'</button></div><div>'+pinPad()+'</div></div>';
+      +'<button data-x="switch">'+(reg?'登録済みの方はログイン':'はじめての方は登録')+'</button></div><div>'+pinPad()+(reg?'<p class="msg noreg">登録しなくても得点計算は使えます(記録なし)</p>':'')+(reg?'<button type="button" class="quitbtn guidebtn" data-guide="open" style="margin-top:24px">アプリ登録用QRを表示</button>':'')+'</div></div>';
   }else if(d.type==='menu'){
     h='<div class="md"><p class="guide">'+esc(user.name)+' さん</p><button data-x="stats">成績を見る</button>'
       +'<div class="lab">成績の公開</div><div class="seg"><button data-x="vis" data-v="1"'+(user.isPublic?' class="on"':'')+'>公開</button><button data-x="vis" data-v="0"'+(user.isPublic?'':' class="on"')+'>非公開</button></div>'
@@ -126,7 +137,7 @@ function renderDlg(){
     const others=user.friends.filter(f=>f.canView);
     h='<div class="statswrap"><div class="statsbar"><label>見る人 <select id="who"><option value="">'+esc(user.name)+'(自分)</option>'
       +others.map(f=>'<option value="'+esc(f.name)+'"'+(d.target===f.name?' selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></label>'
-      +'<span><b>'+esc(d.target||user.name)+' さんの成績</b>'+esc(d.msg||'公開している人だけ選べます')+'</span><button data-x="close">閉じる</button></div>'
+      +'<span><b>'+esc(d.target||user.name)+' さんの成績</b>'+esc(d.msg||'見られる人だけ選べます')+'</span><button data-x="close">閉じる</button></div>'
       +(d.data?'<iframe id="statsFrame" src="stats.html?embed=1" title="個人成績"></iframe>':'<p class="guide" style="margin:auto;color:#f7f4ec">読み込んでいます…</p>')+'</div>';
   }
   o.innerHTML=h;
@@ -188,7 +199,7 @@ document.addEventListener('click',e=>{
   else if(x==='save') saveGames();
   else if(x==='finishout'){
     // 次のお客様のために、ログアウトして今の対局も片づける(保存は済んでいる)
-    if(!confirm('ログアウトして終了します。画面の対局は消えます(保存は済んでいます)。よろしいですか?')) return;
+    if(!confirm('ログアウトして終了します。画面の対局は消えます。'+((saveState.skipped||[]).length||namelessNames().length?'保存したのは、成績ツールに登録している方の分だけです':'保存は済んでいます')+'。よろしいですか?')) return;
     finishAndLogout();
   }
   else if(x==='friend'){ addFriend(v); render(); }
@@ -209,6 +220,9 @@ document.addEventListener('pointerdown',e=>{ checkIdle(Date.now()); lastTouch=Da
 ['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,()=>clearTimeout(connTimer)));
 // 共用のタブレットなので、触らない時間が続いたら成績を閉じる・ログアウトする(対局の入力内容は残る)
 function checkIdle(now){
+  // アプリ登録の案内を開いている間は数えない(スマホで登録している間に、入力中の画面が消えないように)
+  const guide=document.getElementById('appGuide');
+  if(guide&&guide.classList.contains('on')) return;
   const idle=now-lastTouch;
   if(user&&idle>ACC.idleLogoutMs){ logout(); saveState.msg='時間が経ったので、ログアウトしました'; render(); }
   else if(dlg&&dlg.type==='stats'&&idle>ACC.statsCloseMs) closeDlg();
