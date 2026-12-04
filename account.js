@@ -37,11 +37,24 @@ function duplicateName(){
 async function saveGames(){
   const d=duplicateName();
   if(d){ saveState.msg='同じ名前があります。名前を分けてください'; render(); return; }
+  // 保存する人以外の登録者は、本人が暗証番号を入れて確認した分だけ記録する
+  saveState.busy=true; saveState.msg='確認しています…'; render();
+  const pc=await api('precheck',{token:user.token, names:members.map(m=>m.name.trim()).filter(Boolean)});
+  saveState.busy=false;
+  if(!pc.ok){ saveState.msg=pc.msg||'確認できませんでした'; if(pc.error==='auth') user=null; render(); return; }
+  const proofs=saveState.proofs||(saveState.proofs={});
+  const pending=(pc.registered||[]).filter(t=>!proofs[t.key]);
+  saveState.msg='';
+  if(pending.length){ openDlg({type:'verify', queue:pending, i:0, step:'ask'}); render(); return; }
+  await doSave();
+}
+async function doSave(){
+  if(!user) return;
   const payload=sessionPayload();
   saveState.busy=true; saveState.msg='保存しています…'; render();
-  const r=await api('save',{token:user.token, session:payload});
+  const r=await api('save',{token:user.token, session:payload, proofs:saveState.proofs||{}});
   saveState.busy=false;
-  if(r.ok){ saveState.saved=JSON.stringify(payload); saveState.skipped=r.skipped||[]; saveState.msg=''; if(user) user.friends=r.friends; api('settings',{token:user&&user.token, settings:set}); }
+  if(r.ok){ saveState.saved=JSON.stringify(payload); saveState.skipped=r.skipped||[]; saveState.unverified=r.unverified||[]; saveState.msg=''; if(user) user.friends=r.friends; api('settings',{token:user&&user.token, settings:set}); }
   else { saveState.msg=r.msg||'保存できませんでした'; if(r.error==='auth') user=null; }
   render();
 }
@@ -50,12 +63,14 @@ async function saveGames(){
 const namelessNames=()=>members.filter(m=>!m.name.trim()&&games.some(g=>g.h.ids.includes(m.id))).map(m=>nameOf(m.id));
 function skippedBar(){
   if(!saveState.saved||saveState.msg||!isSaved()) return '';
-  const list=saveState.skipped||[], nameless=namelessNames();
-  const names=list.map((n,i)=>'<span class="nb">'+esc(n)+(/(さん|くん|ちゃん)$/.test(n)?'':'さん')+(i<list.length-1?'・</span><wbr>':'の記録は残りません</span>')).join('');
+  const list=saveState.skipped||[], nameless=namelessNames(), unv=saveState.unverified||[];
+  const san=n=>n+(/(さん|くん|ちゃん)$/.test(n)?'':'さん');
+  const grp=(arr,reason)=>'<div class="sk">'+arr.map((n,i)=>'<span class="nb">'+esc(san(n))+(i<arr.length-1?'・</span><wbr>':'の記録は残りません</span>')).join('')+'<i>'+reason+'</i></div>';
   const lines=[];
-  if(list.length) lines.push(names+'<br>(成績ツールに登録していないため)');
-  if(nameless.length) lines.push(esc(nameless.join('・'))+'は名前がないので記録は残りません');
-  return lines.length?'<p class="skipbar">'+lines.join('<br>')+'</p>':'';
+  if(list.length) lines.push(grp(list,'(成績ツールに登録していないため)'));
+  if(unv.length) lines.push(grp(unv,'(本人確認をしていないため)'));
+  if(nameless.length) lines.push('<div class="sk">'+esc(nameless.join('・'))+'は名前がないので記録は残りません</div>');
+  return lines.length?'<div class="skipbar">'+lines.join('')+'</div>':'';
 }
 // 結果の画面に出す、保存の欄
 function vSave(){
@@ -107,16 +122,16 @@ function finishAndLogout(){
 // ---- 小窓 ----
 const overlay=()=>document.getElementById('acc');
 function closeDlg(){ dlg=null; renderDlg(); }
-function openDlg(d){ dlg=Object.assign({name:'',pin:'',pin2:'',field:'pin',isPublic:true,msg:'',busy:false},d); renderDlg(); }
+function openDlg(d){ dlg=Object.assign({name:'',pin:'',pin2:'',field:'',isPublic:true,msg:'',busy:false},d); renderDlg(); }
 const dots=s=>'●'.repeat(s.length)+'○'.repeat(4-s.length);
-const pinPad=()=>'<div class="pad pinpad">'+['1','2','3','4','5','6','7','8','9'].map(k=>'<button data-x="pin" data-v="'+k+'">'+k+'</button>').join('')
-  +'<button class="fn" data-x="pin" data-v="back">1字消す</button><button data-x="pin" data-v="0">0</button><button class="fn" data-x="pin" data-v="clear">全部消す</button></div><button class="quitbtn" data-x="close">やめる</button>';
+const pinPad=(quit)=>'<div class="pad pinpad">'+['1','2','3','4','5','6','7','8','9'].map(k=>'<button data-x="pin" data-v="'+k+'">'+k+'</button>').join('')
+  +'<button class="fn" data-x="pin" data-v="back">1字消す</button><button data-x="pin" data-v="0">0</button><button class="fn" data-x="pin" data-v="clear">全部消す</button></div><button class="quitbtn" data-x="close">'+(quit||'やめる')+'</button>';
 function renderDlg(){
   const o=overlay();
   o.className=dlg?'ov':''; o.hidden=!dlg;
   if(!dlg){ o.innerHTML=''; return; }
-  const d=dlg, nameBox='<div class="lab">'+(d.type==='register'?'アプリのアカウント名と同じ名前を入力してください<br>(アプリとは別の登録です)':'名前(アプリのアカウント名と同じ名前)')+'</div><input id="accName" enterkeyhint="done" maxlength="12" autocomplete="off" autocapitalize="off" value="'+esc(d.name)+'">';
-  const pinBtn=(f,label)=>'<button class="pinbox'+(d.field===f?' act':'')+'" data-x="field" data-v="'+f+'">'+label+' <b>'+dots(d[f])+'</b></button>';
+  const d=dlg, nameBox=(d.type==='register'?'<div class="notice"><b>アプリのアカウント名で登録</b><span>違う名前だと本人が使えず<br>記録を削除する場合あり</span></div>':'')+'<div class="lab">'+(d.type==='register'?'アプリのアカウント名':'名前(アプリのアカウント名と同じ名前)')+'</div><input id="accName" enterkeyhint="done" maxlength="12" autocomplete="off" autocapitalize="off" value="'+esc(d.name)+'">';
+  const pinBtn=(f,label)=>'<button class="pinbox'+(d.field===f?' act':'')+(d.type==='verify'&&d.msg?' bad':'')+'" data-x="field" data-v="'+f+'">'+label+' <b>'+dots(d[f])+'</b></button>';
   let h='';
   if(d.type==='login'||d.type==='register'){
     const reg=d.type==='register';
@@ -126,6 +141,14 @@ function renderDlg(){
       +'<p class="msg ng">'+esc(d.msg)+'</p>'
       +'<button class="pri" data-x="submit"'+(d.busy?' disabled':'')+'>'+(d.busy?'通信しています…':reg?'登録する':'ログイン')+'</button>'
       +'<button data-x="switch">'+(reg?'登録済みの方はログイン':'はじめての方は登録')+'</button></div><div>'+pinPad()+(reg?'<p class="msg noreg">登録しなくても得点計算は使えます(記録なし)</p>':'')+(reg?'<button type="button" class="quitbtn guidebtn" data-guide="open" style="margin-top:24px">アプリ登録用QRを表示</button>':'')+'</div></div>';
+  }else if(d.type==='verify'){
+    const t=d.queue[d.i], nm=esc(t.name)+'さん', prog=d.queue.length>1?'<small>('+(d.i+1)+'/'+d.queue.length+')</small>':'';
+    if(d.step==='ask') h='<div class="md"><p class="guide">'+nm+'は、成績ツールに登録されています'+prog+'</p><p class="guide">ご本人ですか?</p>'
+      +'<button class="pri vb" data-x="vyes">はい(暗証番号を入れる)</button><button class="vb" data-x="vno" style="margin-top:4px">いいえ(名前を直す)</button>'
+      +'<button class="txtbtn" data-x="vskip" style="margin-top:8px">確認しない(この人の記録は残さない)</button><div class="vsep"><button class="txtbtn" data-x="close" style="width:100%">保存をやめる</button></div></div>';
+    else if(d.step==='no') h='<div class="md"><p class="guide">別の方でしたら、名前を直してください</p><p class="vno">結果の画面の<b>「対局に戻る」</b>→<b>「参加者の追加・名前の変更」</b>で直せます。<br>名前を空欄にすると、記録しないゲストになります。</p><button class="pri vb" data-x="close">閉じる</button></div>';
+    else h='<div class="md acc2"><div><p class="guide">'+nm+'の暗証番号'+prog+'</p>'+pinBtn('pin','暗証番号(4けた)')+(d.msg?'<div class="errband">'+esc(d.msg)+'</div>':'<div class="pinnote">ご本人だけが入力してください</div>')
+      +'<button class="pri vb" data-x="vsubmit"'+(d.busy||d.pin.length!==4?' disabled':'')+'>'+(d.busy?'確認しています…':'確認する')+'</button><button class="txtbtn" data-x="vskip">確認しない(この人の記録は残さない)</button></div><div>'+pinPad('保存をやめる')+'</div></div>';
   }else if(d.type==='menu'){
     h='<div class="md"><p class="guide">'+esc(user.name)+' さん</p><button data-x="stats">成績を見る</button>'
       +'<div class="lab">成績の公開</div><div class="seg"><button data-x="vis" data-v="1"'+(user.isPublic?' class="on"':'')+'>公開</button><button data-x="vis" data-v="0"'+(user.isPublic?'':' class="on"')+'>非公開</button></div>'
@@ -155,6 +178,20 @@ async function openStats(target){
   else { dlg.msg=r.msg; dlg.data={records:[],chips:[]}; }
   renderDlg();
 }
+async function verifyStep(){
+  const d=dlg, t=d.queue[d.i]; if(d.busy) return;
+  d.busy=true; d.msg=''; renderDlg();
+  const r=await api('verify',{token:user.token, name:t.name, pin:d.pin});
+  if(dlg!==d) return;
+  d.busy=false;
+  if(r.ok){ (saveState.proofs=saveState.proofs||{})[t.key]=r.proof; verifyNext(); }
+  else if(r.error==='auth'){ user=null; closeDlg(); saveState.msg=r.msg||''; render(); }
+  else { d.msg=r.msg||'確認できませんでした'; d.pin=''; renderDlg(); }
+}
+function verifyNext(){
+  const d=dlg; d.i++; d.step='ask'; d.pin=''; d.msg='';
+  if(d.i>=d.queue.length){ closeDlg(); doSave(); } else renderDlg();
+}
 async function submit(){
   const d=dlg, reg=d.type==='register';
   d.msg=!d.name.trim()?'名前を入力してください':d.pin.length!==4?'暗証番号を4けた入れてください':reg&&d.pin2.length!==4?'「もう一度」の欄も4けた入れてください':reg&&d.pin!==d.pin2?'2回の暗証番号が違います':'';
@@ -182,12 +219,18 @@ document.addEventListener('click',e=>{
   else if(x==='switch') openDlg({type:dlg.type==='login'?'register':'login', name:dlg.name});
   else if(x==='field'){ dlg.field=v; if(dlg[v].length===4) dlg[v]=''; dlg.msg=''; renderDlg(); }
   else if(x==='pin'){
+    if(!dlg.field) dlg.field='pin';
     let s=dlg[dlg.field];
     s=v==='clear'?'':v==='back'?s.slice(0,-1):(s.length<4?s+v:s);
     dlg[dlg.field]=s; dlg.msg='';
+    if(dlg.type==='verify'&&s.length===4&&v!=='back'){ renderDlg(); verifyStep(); return; }
     if(dlg.type==='register'&&dlg.field==='pin'&&s.length===4&&v!=='back') dlg.field='pin2';
     renderDlg();
   }
+  else if(x==='vyes'){ dlg.step='pin'; dlg.pin=''; dlg.field='pin'; dlg.msg=''; renderDlg(); }
+  else if(x==='vno'){ dlg.step='no'; renderDlg(); }
+  else if(x==='vskip') verifyNext();
+  else if(x==='vsubmit'){ if(dlg.pin.length!==4){ dlg.msg='暗証番号を4けた入れてください'; renderDlg(); } else verifyStep(); }
   else if(x==='pub'){ dlg.isPublic=v==='1'; renderDlg(); }
   else if(x==='submit') submit();
   else if(x==='logout'){ logout(); render(); }
@@ -200,8 +243,7 @@ document.addEventListener('click',e=>{
   else if(x==='save') saveGames();
   else if(x==='finishout'){
     // 次のお客様のために、ログアウトして今の対局も片づける(保存は済んでいる)
-    if(!confirm('ログアウトして終了します。画面の対局は消えます。'+((saveState.skipped||[]).length||namelessNames().length?'保存したのは、成績ツールに登録している方の分だけです':'保存は済んでいます')+'。よろしいですか?')) return;
-    finishAndLogout();
+    ask('ログアウトして終了します。画面の対局は消えます。'+((saveState.skipped||[]).length||(saveState.unverified||[]).length||namelessNames().length?'保存したのは、成績ツールに登録して本人確認をした方の分だけです':'保存は済んでいます')+'。よろしいですか?',()=>finishAndLogout());
   }
   else if(x==='friend'){ addFriend(v); render(); }
   else if(x==='showkey'){ document.getElementById('cfgKey').type=document.getElementById('cfgShow').checked?'text':'password'; return; }
@@ -211,7 +253,7 @@ document.addEventListener('click',e=>{
     conn={url,key}; try{ localStorage.setItem(ACC.CONN,JSON.stringify(conn)); }catch(err){}
     closeDlg(); render();
   }
-  else if(x==='connoff'){ if(!confirm('接続をやめると、この端末では保存できなくなります。スタッフの操作です。よろしいですか?')) return; conn=null; user=null; try{ localStorage.removeItem(ACC.CONN); }catch(err){} closeDlg(); render(); }
+  else if(x==='connoff'){ ask('接続をやめると、この端末では保存できなくなります。スタッフの操作です。よろしいですか?',()=>{ conn=null; user=null; try{ localStorage.removeItem(ACC.CONN); }catch(err){} closeDlg(); render(); }); }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='accName'&&dlg) dlg.name=e.target.value; });
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.tagName==='INPUT') e.target.blur(); });
@@ -228,6 +270,6 @@ function checkIdle(now){
   const idle=now-lastTouch;
   if(user&&idle>ACC.idleLogoutMs){ logout(); saveState.msg='時間が経ったので、ログアウトしました'; render(); }
   else if(dlg&&dlg.type==='stats'&&idle>ACC.statsCloseMs) closeDlg();
-  else if(dlg&&(dlg.type==='login'||dlg.type==='register'||dlg.type==='conn')&&idle>ACC.statsCloseMs) closeDlg();
+  else if(dlg&&(dlg.type==='login'||dlg.type==='register'||dlg.type==='conn'||dlg.type==='verify')&&idle>ACC.statsCloseMs) closeDlg();
 }
 setInterval(()=>checkIdle(Date.now()),5000);
