@@ -296,6 +296,13 @@ function hanchan(){
   const values={}, adj={};
   entry.ids.forEach(i=>{ const v=parse(entry.buf[i]); if(v!=null) values[i]=v; const a=parse(entry.adjBuf[i]); if(a!=null&&entry.adjOn) adj[i]=a; });
   if(entry.tieTop) entry.tops.forEach(i=>delete values[i]);
+  // 飛んだ人は、持ち点がマイナスの人(自動)。選ぶ必要があるのは、飛ばした人(点を受け取る人)だけ
+  const cf=config();
+  if(cf.mode==='raw'&&cf.tobi){
+    entry.busted=entry.ids.filter(i=>values[i]!=null&&values[i]<0);
+    entry.busters=entry.busters.filter(x=>!entry.busted.includes(x));
+    if(!entry.busted.length) entry.busters=[];
+  }
   return {ids:members.map(m=>m.id).filter(i=>entry.ids.includes(i)), values, adj, tops:entry.tieTop?entry.tops:[], oya:entry.oya, busted:entry.busted, busters:entry.busters, yakis:entry.yakis};
 }
 function result(){
@@ -344,7 +351,8 @@ function vInput(){
       +(entry.adjOn?'<button class="cell'+act('a')+'" data-a="cell" data-k="a" data-v="'+i+'" aria-label="調整">'+cellText(entry.adjBuf[i],true)+'</button>':'')
       +'<div class="res">'+(r.ok?fmt(r.score[i]):'')+'</div></div>';
   }).join('');
-  if(raw&&c.tobi) h+=row('飛んだ人',chips('busted',ids,entry.busted))+(entry.busted.length?row('受け取る人',chips('busters',ids,entry.busters).replace(/data-v="(\d+)"/g,(m,i)=>m+(entry.busted.includes(+i)?' disabled':''))):'');
+  // 持ち点がマイナスの人がいるときだけ、飛ばした人(点を受け取る人)を聞く。マイナスの人が飛んだ人
+  if(raw&&c.tobi&&entry.busted.length) h+=row('飛ばした人',chips('busters',ids,entry.busters).replace(/data-v="(\d+)"/g,(m,i)=>m+(entry.busted.includes(+i)?' disabled':'')));
   if(raw&&c.yaki) h+=row('焼き鳥の人',chips('yakis',ids,entry.yakis).replace(/<\/div>$/,'<button data-a="yakinone"'+(entry.yakiNone?' class="on"':'')+'>いない</button></div>'));
   // 入力の途中は灰色の案内、数字の間違いは赤
   const waiting=!!r.todo||!r.ok&&filled.length<(entry.tieTop?ids.length-entry.tops.length:ids.length-1);
@@ -456,7 +464,6 @@ document.addEventListener('click',e=>{
   else if(a==='yakinone'){ entry.yakiNone=!entry.yakiNone; if(entry.yakiNone) entry.yakis=[]; }
   else if(a==='tietop'){ entry.tieTop=!entry.tieTop; entry.tops=[]; entry.act=null; }
   else if(a==='top'){ entry.tops=toggle(entry.tops,id); if(entry.tops.includes(id)){ delete entry.buf[id]; if(entry.act&&entry.act[1]===id) entry.act=null; } }
-  else if(a==='busted'){ entry.busted=toggle(entry.busted,id); entry.busters=entry.busters.filter(x=>!entry.busted.includes(x)); if(!entry.busted.length) entry.busters=[]; }
   else if(a==='busters'||a==='yakis'||a==='oya'){ entry[a]=toggle(entry[a],id); if(a==='yakis') entry.yakiNone=false; }
   else if(a==='adj'){ if(entry.adjOn&&Object.values(entry.adjBuf).some(x=>x)&&!confirm('調整欄の数字は消えます。閉じますか?')) return; entry.adjOn=!entry.adjOn; if(!entry.adjOn){ entry.adjBuf={}; if(entry.act&&entry.act[0]==='a') entry.act=null; } }
   else if(a==='commit'){ const r=result(); if(r.ok){ const g={h:JSON.parse(JSON.stringify(hanchan())),r}; if(entry.index==null){ games.push(g); playTop=null; } else games[entry.index]=g; chip=null; screen='play'; } }
