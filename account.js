@@ -155,7 +155,7 @@ function renderDlg(){
       +'<p class="msg">'+esc(d.msg||(user.isPublic?'一緒に打ったことがある人が、あなたの成績を見られます':'通算の成績は、あなただけが見られます'))+'</p>'
       +'<button data-x="logout">ログアウト</button><button class="pri" data-x="close">閉じる</button></div>';
   }else if(d.type==='conn'){
-    h='<div class="md"><p class="guide">接続の設定(スタッフ用)</p><input id="cfgKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="合言葉(APP_KEY)"><label class="lab"><input type="checkbox" id="cfgShow" data-x="showkey"> 合言葉を表示する</label><details><summary>窓口のURL</summary><input id="cfgUrl" autocomplete="off" autocapitalize="off" value="'+DEFAULT_URL+'"></details>'
+    h='<div class="md"><p class="guide">接続の設定(スタッフ用)</p><input id="cfgKey" type="text" style="-webkit-text-security:disc" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="合言葉(APP_KEY)"><label class="lab"><input type="checkbox" id="cfgShow" data-x="showkey"> 合言葉を表示する</label><details><summary>窓口のURL</summary><input id="cfgUrl" autocomplete="off" autocapitalize="off" value="'+DEFAULT_URL+'"></details>'
       +'<p class="msg ng">'+esc(d.msg)+'</p><button class="pri" data-x="connsave">保存して接続する</button><button data-x="connoff">接続をやめる</button><button data-x="close">閉じる</button></div>';
   }else if(d.type==='stats'){
     const others=user.friends.filter(f=>f.canView);
@@ -246,7 +246,7 @@ document.addEventListener('click',e=>{
     ask('ログアウトして終了します。画面の対局は消えます。'+((saveState.skipped||[]).length||(saveState.unverified||[]).length||namelessNames().length?'保存したのは、成績ツールに登録して本人確認をした方の分だけです':'保存は済んでいます')+'。よろしいですか?',()=>finishAndLogout());
   }
   else if(x==='friend'){ addFriend(v); render(); }
-  else if(x==='showkey'){ document.getElementById('cfgKey').type=document.getElementById('cfgShow').checked?'text':'password'; return; }
+  else if(x==='showkey'){ document.getElementById('cfgKey').style.webkitTextSecurity=document.getElementById('cfgShow').checked?'none':'disc'; return; }
   else if(x==='connsave'){
     const url=document.getElementById('cfgUrl').value.trim()||DEFAULT_URL, key=document.getElementById('cfgKey').value.replace(/\s/g,'');
     if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!key){ dlg.msg='URLと合言葉を確認してください'; renderDlg(); return; }
