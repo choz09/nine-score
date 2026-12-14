@@ -15,13 +15,13 @@ const clean = x => Math.round(x*100)/100 || 0;
 
 /**
  * 1半荘を計算する
- * cfg : {players:3|4, mode:'raw'|'done', start(百点), ret(百点=点を引く基準), uma:[順位ごと], sink:沈みウマの点(0=なし), tobi:点, yaki:点, tie:'split'|'oya', round:'45'|'56'}
+ * cfg : {players:3|4, seats:半荘を打つ人数(3人打ちの4人回しは4。省くと players と同じ), mode:'raw'|'done', start(百点), ret(百点=点を引く基準), uma:[順位ごと], sink:沈みウマの点(0=なし), tobi:点, yaki:点, tie:'split'|'oya', round:'45'|'56'}
  * h   : {ids:[打った人], values:{id:入力値}, tops:[1位が同点のとき選んだ人], oya:[起家に近い順に選んだ人],
  *        busted:[飛んだ人], busters:[受け取る人], yakis:[焼き鳥の人], adj:{id:調整}}
  * 戻り値: {ok:true, score:{id:点}, rank:{id:順位}, uki:{id:浮きか。計算済み入力は null}, auto:[自動で出した人]} または {ok:false, error, need?:{type:'oya', ids}}
  */
 function calcHanchan(cfg, h){
-  const ids=h.ids, n=cfg.players, fail=(error,more)=>Object.assign({ok:false,error},more||{});
+  const ids=h.ids, n=cfg.seats||cfg.players, fail=(error,more)=>Object.assign({ok:false,error},more||{});
   if(ids.length!==n) return fail('打った人を'+n+'人選んでください');
   const tied=(h.tops||[]).filter(i=>ids.includes(i));
   if(tied.length===1) return fail('「1位が同点」では、2人以上を選んでください');
@@ -101,4 +101,21 @@ function zeroSumFill(ids, input){
   const ok=Math.abs(ids.reduce((a,i)=>a+values[i],0))<1e-9;
   return {ok, values, auto};
 }
-if(typeof module!=='undefined') module.exports={roundScore, umaList, calcHanchan, zeroSumFill};
+// 3人打ちで3人回しと4人回し(4人が同じ半荘を打つ)が混ざった日の、チップの分け方
+// games: [{kind:''|'yon', mark:切り替えたときに入力した「最初からの増減」{id:枚数}}] 古い順。final: 最後に入力した「最初からの増減」
+// 戻り値: {kind:{id:枚数}}。回し方が変わった所に mark がなければ分けられないので null
+function chipSplit(games, final){
+  if(!games.length) return null;
+  const out={}; let prev={};
+  for(let i=0;i<games.length;i++){
+    const g=games[i], last=i===games.length-1;
+    if(!last && games[i+1].kind===g.kind) continue;
+    const now=last?final:g.mark;
+    if(!now) return null;
+    const o=out[g.kind]||(out[g.kind]={});
+    new Set(Object.keys(now).concat(Object.keys(prev))).forEach(id=>o[id]=(o[id]||0)+(now[id]||0)-(prev[id]||0));
+    prev=now;
+  }
+  return out;
+}
+if(typeof module!=='undefined') module.exports={roundScore, umaList, calcHanchan, zeroSumFill, chipSplit};

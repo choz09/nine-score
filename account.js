@@ -21,13 +21,15 @@ async function api(action,body){
 function newSessionId(){ return 's-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10); }
 function sessionPayload(){
   if(!saveState.id) saveState.id=newSessionId();
-  const c=config(), named=id=>members.find(m=>m.id===id).name.trim();
-  return {id:saveState.id, players:c.players, length:c.players===4?set.length:'',
+  const named=id=>members.find(m=>m.id===id).name.trim(), split=splitChips();
+  return {id:saveState.id, players:set.players, length:set.players===4?set.length:'',
     games:games.map(g=>g.h.ids.map(id=>({name:named(id), rank:g.r.rank[id], score:g.r.score[id],
-      busted:c.mode==='raw'&&c.tobi ? g.h.busted.includes(id) : null,
-      yaki:c.mode==='raw'&&c.yaki ? g.h.yakis.includes(id) : null,
+      busted:g.cfg.mode==='raw'&&g.cfg.tobi ? g.h.busted.includes(id) : null,
+      yaki:g.cfg.mode==='raw'&&g.cfg.yaki ? g.h.yakis.includes(id) : null,
       uki:g.r.uki[id]}))),
-    chips:chip&&chip.values ? members.filter(m=>m.name.trim()).map(m=>({name:m.name.trim(), count:chip.values[m.id]})) : null};
+    // 3人打ちは、3人回し(length='')と4人回し(length='yon')に分けて送る
+    chips:split ? [].concat(...Object.keys(split).map(kind=>members.filter(m=>m.name.trim()&&games.some(g=>kindOf(g)===kind&&g.h.ids.includes(m.id)))
+      .map(m=>({name:m.name.trim(), count:split[kind][m.id]||0, length:kind})))) : null};
 }
 const isSaved=()=>!!saveState.saved&&saveState.saved===JSON.stringify(sessionPayload());
 function duplicateName(){
@@ -101,9 +103,8 @@ function onLogin(r){
   user={token:r.token, name:r.name, isPublic:r.isPublic, friends:r.friends||[]};
   // 前回の設定を入れる(対局が始まる前だけ)
   if(!games.length&&r.settings&&(r.settings.players===3||r.settings.players===4)){
-    set=Object.assign({},set,r.settings); set.uma=(r.settings.uma||DEF[set.players].uma).slice();
-    while(members.length<set.players) members.push({id:nextId++,name:''});
-    while(members.length>set.players&&!members[members.length-1].name) members.pop();
+    set=Object.assign({},set,{mawashi:'3'},r.settings); set.uma=(r.settings.uma||DEF[set.players].uma).slice(); umaMemo={};
+    fitMembers();
   }
   if(!games.length&&!members.some(m=>m.name.trim()===r.name)){ const e=members.find(m=>!m.name.trim()); if(e) e.name=r.name; }
   saveState.msg='';
@@ -116,7 +117,7 @@ function logout(){
 function finishAndLogout(){
   logout();
   saveState={id:null,saved:'',busy:false,msg:''}; games=[]; chip=null; entry=null;
-  members=Array.from({length:set.players},()=>({id:nextId++,name:''})); screen='setup'; render();
+  sw=null; members=Array.from({length:seats()},()=>({id:nextId++,name:''})); screen='setup'; render();
 }
 
 // ---- 小窓 ----
